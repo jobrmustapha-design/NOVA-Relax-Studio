@@ -1,0 +1,71 @@
+name: Build NOVA Relax Studio
+
+# CI for NOVA Relax Studio V3 Pro.
+# Runs analysis + tests and builds debug and release APKs.
+#
+# Signing note: this repo contains no keystore and no key.properties
+# (git-ignored secrets). The standard Flutter template therefore signs the
+# --release APK with the debug key. That artifact is for testing/sideloading
+# only and is NOT publishable on Google Play. For a store build, provide a
+# real upload keystore via CI secrets and wire android/key.properties from
+# those secrets in a dedicated release workflow.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Analyze, test & build APKs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Test
+        run: flutter test
+
+      - name: Build debug APK
+        run: flutter build apk --debug
+
+      - name: Build release APK (debug-key signed, see header note)
+        run: flutter build apk --release
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: nova-relax-studio-apks
+          path: |
+            build/app/outputs/flutter-apk/app-debug.apk
+            build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 30

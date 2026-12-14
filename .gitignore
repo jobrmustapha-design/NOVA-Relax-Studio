@@ -1,0 +1,61 @@
+# NOVA Relax Studio — .gitignore (Flutter standard + secrets)
+#
+# Decision: pubspec.lock is NOT ignored. This is an application, not a
+# library, so the lockfile is committed to make local and CI builds resolve
+# exactly the same dependency versions every time.
+
+# --- Secrets: never commit ---------------------------------------------
+# Signing keys & credentials (keep them outside the repo / in CI secrets)
+*.keystore
+*.jks
+key.properties
+**/key.properties
+# Environment files
+.env
+.env.*
+!.env.example
+# Service-account / API credential files
+*service-account*.json
+google-services.json
+GoogleService-Info.plist
+
+# --- Flutter / Dart ------------------------------------------------------
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+coverage/
+doc/api/
+*.iml
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.log
+*.class
+*.swp
+.DS_Store
+.atom/
+.history/
+.svn/
+migrate_working_dir/
+
+# --- Android -------------------------------------------------------------
+android/local.properties
+android/app/debug
+android/app/profile
+android/app/release
+.gradle/
+**/generated_plugin_registrant.dart
+
+# --- iOS / macOS (if the platforms are generated later) ------------------
+ios/Pods/
+ios/.symlinks/
+ios/Flutter/Flutter.framework
+ios/Flutter/Flutter.podspec
+macos/Pods/
+
+# --- Misc ----------------------------------------------------------------
+*.apk
+*.aab
+*.ipa

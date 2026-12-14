@@ -1,0 +1,27 @@
+# Configuration de l'analyseur Dart pour NOVA Relax Studio V3 Pro.
+# Règles officielles recommandées par l'équipe Flutter (flutter_lints).
+# Voir https://dart.dev/tools/analysis et docs/ARCHITECTURE.md.
+analyzer:
+  errors:
+    # Flutter master (3.51 pre) deprecates package:flutter/material.dart in
+    # favour of a not-yet-stable replacement; keep material for stable compat.
+    deprecated_member_use: ignore
+  exclude:
+    - build/**
+    - android/**
+include: package:flutter_lints/flutter.yaml
+
+linter:
+  rules:
+    # Garde-fous performance / qualité, en plus de flutter_lints :
+    - avoid_print              # aucun log parasite en production
+    - prefer_const_constructors
+    - prefer_const_declarations
+    - prefer_const_literals_to_create_immutables
+    - use_super_parameters
+    - avoid_unnecessary_containers
+    - sized_box_for_whitespace
+    - prefer_final_fields
+    - prefer_final_locals
+    - cancel_subscriptions     # dispose propre des abonnements
+    - close_sinks              # dispose propre des streams/controllers
