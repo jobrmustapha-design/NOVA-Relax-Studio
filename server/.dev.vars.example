@@ -1,0 +1,9 @@
+# Copier en .dev.vars pour `npx wrangler dev` local. JAMAIS commité (.gitignore).
+# En production : npx wrangler secret put <NOM> pour chacun.
+GOOGLE_SERVICE_ACCOUNT_JSON={"type":"service_account","client_email":"REMPLACER@REMPLACER.iam.gserviceaccount.com","private_key":"-----BEGIN PRIVATE KEY-----\nREMPLACER\n-----END PRIVATE KEY-----\n"}
+# Alternative au JSON complet :
+# GOOGLE_SERVICE_ACCOUNT_EMAIL=REMPLACER@REMPLACER.iam.gserviceaccount.com
+# GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY=-----BEGIN PRIVATE KEY-----\nREMPLACER\n-----END PRIVATE KEY-----\n
+ENTITLEMENT_SIGNING_KEY_PKCS8_B64=REMPLACER_BASE64_PKCS8_ED25519
+# Repli RTDN si OIDC non configuré (préférer RTDN_AUDIENCE dans wrangler.toml) :
+# RTDN_SHARED_SECRET=REMPLACER_SECRET_LONG_ALEATOIRE

@@ -1,0 +1,22 @@
+# Copier en wrangler.toml puis adapter. AUCUN secret ici : les secrets se posent
+# avec `npx wrangler secret put <NOM>` (voir README.md).
+name = "nova-relax-validation"
+main = "src/index.js"
+compatibility_date = "2024-11-01"
+workers_dev = true
+
+[vars]
+PACKAGE_NAME = "com.elaprint.novarelax"
+SUBSCRIPTION_PRODUCT_IDS = "nova_premium"
+INAPP_PRODUCT_IDS = "nova_premium_lifetime"
+BASE_PLAN_IDS = "monthly,annual"
+AUTO_ACKNOWLEDGE = "true"
+# RTDN OIDC (recommandé) : audience = URL publique du webhook, ex.
+# RTDN_AUDIENCE = "https://nova-relax-validation.<sous-domaine>.workers.dev/v1/rtdn"
+# RTDN_SERVICE_ACCOUNT_EMAIL = "rtdn-push@<projet>.iam.gserviceaccount.com"
+
+# Optionnel mais recommandé : état d'entitlement persistant (alimenté par les RTDN).
+# Créer : npx wrangler kv namespace create ENTITLEMENTS  puis décommenter avec l'id renvoyé.
+# [[kv_namespaces]]
+# binding = "ENTITLEMENTS"
+# id = "<id-renvoye-par-wrangler>"

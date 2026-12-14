@@ -299,6 +299,33 @@ class _ZenGardenExperienceState extends State<ZenGardenExperience> {
             height: height,
             child: Column(
               children: <Widget>[
+                // Hint above the garden, never over the stones/grooves.
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color:
+                            theme.colorScheme.surface.withValues(alpha: 0.92),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: theme.colorScheme.outlineVariant,
+                        ),
+                      ),
+                      child: Text(
+                        strings.t('gardenHint'),
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelMedium,
+                      ),
+                    ),
+                  ),
+                ),
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
@@ -337,33 +364,6 @@ class _ZenGardenExperienceState extends State<ZenGardenExperience> {
                                     dark: dark,
                                     accent: info.color,
                                     lifted: _draggedStone,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            PositionedDirectional(
-                              top: 12,
-                              start: 12,
-                              end: 12,
-                              child: IgnorePointer(
-                                child: Center(
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 14,
-                                      vertical: 7,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: theme.colorScheme.surface
-                                          .withValues(alpha: 0.78),
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                    child: Text(
-                                      strings.t('gardenHint'),
-                                      maxLines: 2,
-                                      textAlign: TextAlign.center,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.labelMedium,
-                                    ),
                                   ),
                                 ),
                               ),
@@ -476,14 +476,19 @@ class _GardenChip extends StatelessWidget {
                       : scheme.onSurface.withValues(alpha: 0.35),
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  label,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: enabled
-                        ? (selected
-                            ? scheme.onPrimaryContainer
-                            : scheme.onSurface)
-                        : scheme.onSurface.withValues(alpha: 0.35),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 220),
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: enabled
+                          ? (selected
+                              ? scheme.onPrimaryContainer
+                              : scheme.onSurface)
+                          : scheme.onSurface.withValues(alpha: 0.35),
+                    ),
                   ),
                 ),
               ],

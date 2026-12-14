@@ -287,173 +287,185 @@ class _SoftBubblesExperienceState extends State<SoftBubblesExperience>
       onReset: _reset,
       paused: _paused,
       onTogglePause: _togglePause,
-      child: LayoutBuilder(
-        builder: (BuildContext context, BoxConstraints constraints) {
-          final double width =
-              constraints.hasBoundedWidth ? constraints.maxWidth : 360;
-          final double height =
-              constraints.hasBoundedHeight ? constraints.maxHeight : 520;
-          final Size size = Size(width, height);
-          _ensureSize(size);
-          return SizedBox(
-            width: width,
-            height: height,
-            child: Stack(
-              fit: StackFit.expand,
-              children: <Widget>[
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTapDown: _paused
-                      ? null
-                      : (TapDownDetails details) =>
-                          _popAt(details.localPosition),
-                  child: CustomPaint(
-                    size: size,
-                    painter: _BubblesPainter(
-                      repaint: _repaint,
-                      bubbles: _bubbles,
-                      effects: _effects,
-                      palette: _palette,
-                      time: () => _time,
-                      wobble: _wobble,
-                      dark: dark,
-                      reduced: _reduced,
-                    ),
+      // Hint and controls sit outside the clipped play area (above and
+      // below it), so bubbles can never drift over any text.
+      child: Column(
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surface.withValues(alpha: 0.92),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: theme.colorScheme.outlineVariant,
                   ),
                 ),
-                PositionedDirectional(
-                  top: 12,
-                  start: 16,
-                  end: 16,
-                  child: IgnorePointer(
-                    child: Center(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 7,
-                        ),
-                        decoration: BoxDecoration(
-                          color:
-                              theme.colorScheme.surface.withValues(alpha: 0.78),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          strings.t('bubblesHint'),
-                          maxLines: 2,
-                          textAlign: TextAlign.center,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelMedium,
-                        ),
-                      ),
-                    ),
-                  ),
+                child: Text(
+                  strings.t('bubblesHint'),
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelMedium,
                 ),
-                if (_paused)
-                  IgnorePointer(
-                    child: Center(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 18,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color:
-                              theme.colorScheme.surface.withValues(alpha: 0.85),
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(
-                            color: theme.colorScheme.outlineVariant,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            Icon(
-                              Icons.pause_rounded,
-                              size: 20,
-                              color: theme.colorScheme.onSurface,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              strings.t('pause'),
-                              style: theme.textTheme.titleSmall,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                PositionedDirectional(
-                  start: 16,
-                  end: 16,
-                  bottom: 16,
-                  child: Container(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surface.withValues(alpha: 0.82),
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(
-                        color: theme.colorScheme.outlineVariant,
-                      ),
-                    ),
-                    child: Row(
+              ),
+            ),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: LayoutBuilder(
+                builder: (BuildContext context, BoxConstraints constraints) {
+                  final double width =
+                      constraints.hasBoundedWidth ? constraints.maxWidth : 328;
+                  final double height = constraints.hasBoundedHeight
+                      ? constraints.maxHeight
+                      : 420;
+                  final Size size = Size(width, height);
+                  _ensureSize(size);
+                  return ClipRRect(
+                    borderRadius: BorderRadius.circular(28),
+                    child: Stack(
+                      fit: StackFit.expand,
                       children: <Widget>[
-                        Icon(
-                          Icons.speed_rounded,
-                          size: 18,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          strings.t('speed'),
-                          style: theme.textTheme.labelLarge,
-                        ),
-                        Expanded(
-                          child: Slider(
-                            value: _speed,
-                            min: 0.4,
-                            max: 2,
-                            divisions: 16,
-                            semanticFormatterCallback: (double v) =>
-                                '${strings.t('speed')} '
-                                '${v.toStringAsFixed(1)}',
-                            onChanged: (double v) => setState(() => _speed = v),
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTapDown: _paused
+                              ? null
+                              : (TapDownDetails details) =>
+                                  _popAt(details.localPosition),
+                          child: CustomPaint(
+                            size: size,
+                            painter: _BubblesPainter(
+                              repaint: _repaint,
+                              bubbles: _bubbles,
+                              effects: _effects,
+                              palette: _palette,
+                              time: () => _time,
+                              wobble: _wobble,
+                              dark: dark,
+                              reduced: _reduced,
+                            ),
                           ),
                         ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.primaryContainer,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: <Widget>[
-                              Icon(
-                                Icons.bubble_chart_rounded,
-                                size: 16,
-                                color: theme.colorScheme.onPrimaryContainer,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                '$_popped',
-                                style: theme.textTheme.labelLarge?.copyWith(
-                                  color: theme.colorScheme.onPrimaryContainer,
+                        if (_paused)
+                          IgnorePointer(
+                            child: Center(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                  vertical: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme.surface
+                                      .withValues(alpha: 0.92),
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                    color: theme.colorScheme.outlineVariant,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: <Widget>[
+                                    Icon(
+                                      Icons.pause_rounded,
+                                      size: 20,
+                                      color: theme.colorScheme.onSurface,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      strings.t('pause'),
+                                      style: theme.textTheme.titleSmall,
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surface.withValues(alpha: 0.92),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(
+                  color: theme.colorScheme.outlineVariant,
+                ),
+              ),
+              child: Row(
+                children: <Widget>[
+                  Icon(
+                    Icons.speed_rounded,
+                    size: 18,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 8),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 96),
+                    child: Text(
+                      strings.t('speed'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelLarge,
+                    ),
+                  ),
+                  Expanded(
+                    child: Slider(
+                      value: _speed,
+                      min: 0.4,
+                      max: 2,
+                      divisions: 16,
+                      semanticFormatterCallback: (double v) =>
+                          '${strings.t('speed')} '
+                          '${v.toStringAsFixed(1)}',
+                      onChanged: (double v) => setState(() => _speed = v),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Icon(
+                          Icons.bubble_chart_rounded,
+                          size: 16,
+                          color: theme.colorScheme.onPrimaryContainer,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          '$_popped',
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: theme.colorScheme.onPrimaryContainer,
                           ),
                         ),
                       ],
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          );
-        },
+          ),
+        ],
       ),
     );
   }

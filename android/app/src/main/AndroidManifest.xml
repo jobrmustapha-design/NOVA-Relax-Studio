@@ -1,8 +1,35 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- V4 permissions — deliberately minimal, each one justified:
+         INTERNET: required by AdMob (ad loading) and Google Play Billing
+           (purchase / entitlement checks). The 12 experiences themselves
+           remain fully offline.
+         AD_ID: advertising ID access for AdMob (declared explicitly so the
+           Play Console Data safety form matches the merged manifest).
+         BILLING (com.android.vending.BILLING) is NOT declared here on
+           purpose: the in_app_purchase_android plugin merges it in itself.
+         No location, contacts, storage, camera, microphone or notification
+         permission is requested. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID"/>
     <application
         android:label="NOVA Relax Studio"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- ============================================================
+             AdMob App ID — GOOGLE TEST ID, MUST BE REPLACED.
+             ca-app-pub-3940256099942544~3347511713 is Google's public
+             sample/test App ID: it only ever serves test ads and earns
+             nothing. Before any store release, Mustapha must create the
+             NOVA Relax Studio app in his AdMob account and replace the
+             value below with the real App ID
+             (format ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY), and set the
+             matching production IDs in lib/business/ads_config.dart.
+             This ID is an identifier, not a secret — but the test value
+             must never ship to production. See docs/MIGRATION_V4.md.
+             ============================================================ -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-3940256099942544~3347511713"/>
         <activity
             android:name=".MainActivity"
             android:exported="true"

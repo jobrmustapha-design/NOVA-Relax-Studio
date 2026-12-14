@@ -232,6 +232,8 @@ class _SlowSpinExperienceState extends State<SlowSpinExperience>
                       container: true,
                       label: strings.t('spinHint'),
                       value: '$degrees°',
+                      increasedValue: '${degrees + 15}°',
+                      decreasedValue: '${degrees - 15}°',
                       onIncrease: () => _nudge(math.pi / 12),
                       onDecrease: () => _nudge(-math.pi / 12),
                       child: GestureDetector(

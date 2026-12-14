@@ -21,11 +21,25 @@ class HomePage extends StatefulWidget {
     required this.settings,
     required this.sound,
     required this.onOpen,
+    this.isPremium = false,
+    this.onOpenPremium,
+    this.onOpenPrograms,
+    this.onPrivacyOptions,
+    this.bottomBanner,
   });
 
   final NovaSettings settings;
   final NovaSound sound;
   final void Function(ExperienceInfo) onOpen;
+
+  /// Premium access (validated purchase or active rewarded unlock).
+  final bool isPremium;
+  final VoidCallback? onOpenPremium;
+  final VoidCallback? onOpenPrograms;
+  final VoidCallback? onPrivacyOptions;
+
+  /// Optional discreet home banner (ads policy enforced by caller).
+  final Widget? bottomBanner;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -81,7 +95,13 @@ class _HomePageState extends State<HomePage> {
     unawaited(
       Navigator.of(context).push(
         novaRoute<void>(
-          SettingsPage(settings: _settings),
+          SettingsPage(
+            settings: _settings,
+            sound: widget.sound,
+            isPremium: widget.isPremium,
+            onOpenPremium: widget.onOpenPremium,
+            onPrivacyOptions: widget.onPrivacyOptions,
+          ),
           reducedMotion: _settings.reducedMotion,
         ),
       ),
@@ -182,6 +202,15 @@ class _HomePageState extends State<HomePage> {
                       reducedMotion: reduced,
                       child: _buildShortSessions(context),
                     ),
+                    if (widget.onOpenPrograms != null ||
+                        widget.onOpenPremium != null) ...<Widget>[
+                      const SizedBox(height: 24),
+                      FadeSlideIn(
+                        delay: const Duration(milliseconds: 280),
+                        reducedMotion: reduced,
+                        child: _buildPremiumEntries(context),
+                      ),
+                    ],
                     const SizedBox(height: 28),
                     SectionHeader(
                       title: s.t('explore'),
@@ -215,6 +244,10 @@ class _HomePageState extends State<HomePage> {
                       )
                     else
                       _buildGrid(context, visible),
+                    if (widget.bottomBanner != null) ...<Widget>[
+                      const SizedBox(height: 24),
+                      widget.bottomBanner!,
+                    ],
                   ],
                 ),
               ),
@@ -222,6 +255,71 @@ class _HomePageState extends State<HomePage> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildPremiumEntries(BuildContext context) {
+    final theme = Theme.of(context);
+    final s = _settings.strings;
+    Widget entry({
+      required IconData icon,
+      required String title,
+      required String subtitle,
+      required VoidCallback? onTap,
+    }) {
+      return Expanded(
+        child: GlassCard(
+          padding: const EdgeInsets.all(16),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: onTap,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Icon(icon, color: NovaColors.gold, size: 26),
+                const SizedBox(height: 10),
+                Text(
+                  title,
+                  style: theme.textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  subtitle,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    height: 1.35,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        if (widget.onOpenPrograms != null)
+          entry(
+            icon: Icons.route_rounded,
+            title: s.t('program.title'),
+            subtitle: s.t('program.subtitle'),
+            onTap: widget.onOpenPrograms,
+          ),
+        if (widget.onOpenPrograms != null && widget.onOpenPremium != null)
+          const SizedBox(width: 12),
+        if (widget.onOpenPremium != null)
+          entry(
+            icon: Icons.workspace_premium_rounded,
+            title: s.t('paywall.title'),
+            subtitle: widget.isPremium
+                ? s.t('paywall.current')
+                : s.t('paywall.subtitle'),
+            onTap: widget.onOpenPremium,
+          ),
+      ],
     );
   }
 
@@ -259,12 +357,14 @@ class _HomePageState extends State<HomePage> {
                   letterSpacing: 2.4,
                 ),
               ),
+              // No maxLines/ellipsis: the tagline wraps onto a second
+              // line on narrow screens instead of being cut off.
               Text(
                 s.t('appTagline'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                softWrap: true,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
+                  height: 1.35,
                 ),
               ),
             ],
@@ -284,58 +384,82 @@ class _HomePageState extends State<HomePage> {
     final s = _settings.strings;
     return ClipRRect(
       borderRadius: BorderRadius.circular(28),
-      child: Stack(
-        children: <Widget>[
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsetsDirectional.fromSTEB(24, 28, 24, 28),
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: <Color>[
-                  NovaColors.deepNavy,
-                  NovaColors.navy,
-                  NovaColors.cyan,
-                ],
-                begin: AlignmentDirectional.topStart,
-                end: AlignmentDirectional.bottomEnd,
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  s.t('homeTitle'),
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                    height: 1.15,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 420),
-                  child: Text(
-                    s.t('homeSubtitle'),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: Colors.white.withValues(alpha: 0.85),
-                      height: 1.4,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Reserve space at the end side for the decorative orbs so the
+          // title/subtitle can never slide underneath them, whatever the
+          // screen width or text scale. Orbs are painted first (behind
+          // the text) and pushed mostly outside the card.
+          final orbReserve = constraints.maxWidth < 400 ? 64.0 : 112.0;
+          return Stack(
+            children: <Widget>[
+              const Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: <Color>[
+                        NovaColors.deepNavy,
+                        NovaColors.navy,
+                        NovaColors.cyan,
+                      ],
+                      begin: AlignmentDirectional.topStart,
+                      end: AlignmentDirectional.bottomEnd,
                     ),
                   ),
                 ),
-              ],
-            ),
-          ),
-          const PositionedDirectional(
-            end: -24,
-            top: -24,
-            child: GradientOrb(color: NovaColors.gold, size: 120),
-          ),
-          const PositionedDirectional(
-            end: 56,
-            bottom: -36,
-            child: GradientOrb(color: NovaColors.cyan, size: 96),
-          ),
-        ],
+              ),
+              const PositionedDirectional(
+                end: -44,
+                top: -44,
+                child: IgnorePointer(
+                  child: GradientOrb(color: NovaColors.gold, size: 116),
+                ),
+              ),
+              const PositionedDirectional(
+                end: 28,
+                bottom: -52,
+                child: IgnorePointer(
+                  child: GradientOrb(color: NovaColors.cyan, size: 92),
+                ),
+              ),
+              Padding(
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  24,
+                  28,
+                  24 + orbReserve,
+                  28,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(
+                      s.t('homeTitle'),
+                      softWrap: true,
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        height: 1.15,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      child: Text(
+                        s.t('homeSubtitle'),
+                        softWrap: true,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: Colors.white.withValues(alpha: 0.85),
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

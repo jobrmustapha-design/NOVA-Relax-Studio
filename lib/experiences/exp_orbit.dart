@@ -80,7 +80,7 @@ class _OrbitExperienceState extends State<OrbitExperience>
 
   void _onPan(DragUpdateDetails details, Size size) {
     final Offset centre = Offset(size.width / 2, size.height / 2);
-    final double maxR = math.min(size.width, size.height) / 2;
+    final double maxR = math.min(size.width, size.height) / 2 - 34;
     if (maxR <= 0) return;
     final double dist = (details.localPosition - centre).distance;
     setState(() {
@@ -107,77 +107,94 @@ class _OrbitExperienceState extends State<OrbitExperience>
             setState(() => _paused = !_paused);
             novaHaptic(widget.settings);
           },
-          child: Column(
-            children: <Widget>[
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (BuildContext context, BoxConstraints c) {
-                    final Size size = Size(c.maxWidth, c.maxHeight);
-                    return Semantics(
-                      label: strings.expPrompt(ExperienceId.orbit),
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onPanUpdate: (DragUpdateDetails d) => _onPan(d, size),
-                        onPanEnd: (_) {
-                          widget.sound.play('soft');
-                          novaHaptic(widget.settings);
-                        },
-                        child: CustomPaint(
-                          size: size,
-                          painter: _OrbitPainter(
-                            angle: _angle,
-                            radiusFactor: _radiusFactor,
-                            trail: _showTrail
-                                ? List<Offset>.of(_trail)
-                                : const <Offset>[],
-                            color: info.color,
-                            dark:
-                                Theme.of(context).brightness == Brightness.dark,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+            child: Column(
+              children: <Widget>[
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (BuildContext context, BoxConstraints c) {
+                      final Size size = Size(c.maxWidth, c.maxHeight);
+                      return Semantics(
+                        label: strings.expPrompt(ExperienceId.orbit),
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onPanUpdate: (DragUpdateDetails d) => _onPan(d, size),
+                          onPanEnd: (_) {
+                            widget.sound.play('soft');
+                            novaHaptic(widget.settings);
+                          },
+                          child: CustomPaint(
+                            size: size,
+                            painter: _OrbitPainter(
+                              angle: _angle,
+                              radiusFactor: _radiusFactor,
+                              trail: _showTrail
+                                  ? List<Offset>.of(_trail)
+                                  : const <Offset>[],
+                              color: info.color,
+                              dark: Theme.of(context).brightness ==
+                                  Brightness.dark,
+                            ),
                           ),
                         ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: <Widget>[
-                  const Icon(Icons.speed_rounded, size: 20),
-                  const SizedBox(width: 8),
-                  Text(strings.t('speed')),
-                  Expanded(
-                    child: Slider(
-                      value: _speedFactor,
-                      min: 0.3,
-                      max: 2.4,
-                      divisions: 21,
-                      label: '×${_speedFactor.toStringAsFixed(1)}',
-                      onChanged: (double v) => setState(() => _speedFactor = v),
-                      onChangeEnd: (_) => novaHaptic(widget.settings),
-                    ),
-                  ),
-                  Text('×${_speedFactor.toStringAsFixed(1)}'),
-                ],
-              ),
-              Row(
-                children: <Widget>[
-                  const Icon(Icons.route_rounded, size: 20),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text(strings.t('trail'))),
-                  Switch(
-                    value: _showTrail,
-                    onChanged: (bool v) {
-                      setState(() {
-                        _showTrail = v;
-                        if (!v) _trail.clear();
-                      });
-                      novaHaptic(widget.settings);
+                      );
                     },
                   ),
-                ],
-              ),
-            ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: <Widget>[
+                    const Icon(Icons.speed_rounded, size: 20),
+                    const SizedBox(width: 8),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 96),
+                      child: Text(
+                        strings.t('speed'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    Expanded(
+                      child: Slider(
+                        value: _speedFactor,
+                        min: 0.3,
+                        max: 2.4,
+                        divisions: 21,
+                        label: '×${_speedFactor.toStringAsFixed(1)}',
+                        onChanged: (double v) =>
+                            setState(() => _speedFactor = v),
+                        onChangeEnd: (_) => novaHaptic(widget.settings),
+                      ),
+                    ),
+                    Text('×${_speedFactor.toStringAsFixed(1)}'),
+                  ],
+                ),
+                Row(
+                  children: <Widget>[
+                    const Icon(Icons.route_rounded, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        strings.t('trail'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    Switch(
+                      value: _showTrail,
+                      onChanged: (bool v) {
+                        setState(() {
+                          _showTrail = v;
+                          if (!v) _trail.clear();
+                        });
+                        novaHaptic(widget.settings);
+                      },
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -203,7 +220,8 @@ class _OrbitPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final Offset centre = Offset(size.width / 2, size.height / 2);
-    final double maxR = math.min(size.width, size.height) / 2 - 12;
+    // Inset keeps the planet glow and its moon inside the canvas.
+    final double maxR = math.min(size.width, size.height) / 2 - 34;
     if (maxR <= 0) return;
 
     // Deterministic star field.

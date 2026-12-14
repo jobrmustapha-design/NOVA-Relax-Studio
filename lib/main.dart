@@ -1,8 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import 'business/ad_banner.dart';
+import 'business/ads_service.dart';
+import 'business/billing_service.dart';
+import 'business/paywall_page.dart';
+import 'business/premium_features.dart';
 import 'core/experience.dart';
 import 'core/motion.dart';
 import 'core/nova_theme.dart';
+import 'core/premium_themes.dart';
 import 'core/settings.dart';
 import 'core/sound.dart';
 import 'experiences/exp_breathing_glow.dart';
@@ -18,35 +26,111 @@ import 'experiences/exp_soft_bubbles.dart';
 import 'experiences/exp_star_drift.dart';
 import 'experiences/exp_zen_garden.dart';
 import 'features/home_page.dart';
+import 'features/programs_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final settings = await NovaSettings.load();
   final sound = NovaSound()..enabled = settings.sound;
   await sound.init();
-  runApp(NovaApp(settings: settings, sound: sound));
+  final billing = BillingService(gateway: InAppPurchaseBillingGateway());
+  runApp(NovaApp(settings: settings, sound: sound, billing: billing));
 }
 
 final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+final GlobalKey<ScaffoldMessengerState> _messengerKey =
+    GlobalKey<ScaffoldMessengerState>();
 
-class NovaApp extends StatelessWidget {
-  const NovaApp({super.key, required this.settings, required this.sound});
+class NovaApp extends StatefulWidget {
+  const NovaApp({
+    super.key,
+    required this.settings,
+    required this.sound,
+    required this.billing,
+  });
 
   final NovaSettings settings;
   final NovaSound sound;
+  final BillingService billing;
+
+  @override
+  State<NovaApp> createState() => _NovaAppState();
+}
+
+class _NovaAppState extends State<NovaApp> {
+  final TemporaryPremiumUnlock _unlock = TemporaryPremiumUnlock();
+  StreamSubscription<BillingEvent>? _billingEvents;
+
+  NovaSettings get settings => widget.settings;
+  NovaSound get sound => widget.sound;
+  BillingService get billing => widget.billing;
+
+  /// Premium access = validated purchase OR active rewarded unlock.
+  /// The unlock is a trial, never presented as a payment.
+  bool get _hasPremiumAccess => PremiumAccess.from(
+        isPremium: billing.entitlement.isPremium,
+        unlock: _unlock,
+      ).hasPremiumAccess;
+
+  @override
+  void initState() {
+    super.initState();
+    _unlock.restore(settings.premiumUnlockExpiryMs);
+    _billingEvents = billing.events.listen(_onBillingEvent);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // Store + consent start after the first frame: never at launch
+      // in front of the user, never blocking the home screen.
+      unawaited(billing.initialize());
+      unawaited(
+        AdsService.instance.initialize().then((_) {
+          if (!_hasPremiumAccess) {
+            AdsService.instance.preloadRewarded(isPremium: false);
+          }
+        }),
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    unawaited(_billingEvents?.cancel() ?? Future<void>.value());
+    super.dispose();
+  }
+
+  void _onBillingEvent(BillingEvent event) {
+    final s = settings.strings;
+    final message = switch (event.kind) {
+      BillingEventKind.purchased => s.t('paywall.current'),
+      BillingEventKind.restored => s.t('billing.restored'),
+      BillingEventKind.pending => s.t('billing.pending'),
+      BillingEventKind.canceled => null,
+      BillingEventKind.error => s.t('billing.error'),
+    };
+    if (message == null) return;
+    _messengerKey.currentState?.showSnackBar(SnackBar(content: Text(message)));
+    if (billing.entitlement.isPremium) {
+      AdsService.instance.disposeRewarded();
+    }
+    if (mounted) setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: settings,
+      listenable: Listenable.merge(<Listenable>[settings, billing]),
       builder: (context, _) {
         sound.enabled = settings.sound;
+        final hasAccess = _hasPremiumAccess;
+        final paletteId =
+            hasAccess ? premiumThemeIdFromName(settings.premiumTheme) : null;
+        final palette = paletteId == null ? null : premiumThemeById(paletteId);
         return MaterialApp(
           title: 'NOVA Relax Studio',
           debugShowCheckedModeBanner: false,
           navigatorKey: _navigatorKey,
-          theme: NovaTheme.light(),
-          darkTheme: NovaTheme.dark(),
+          scaffoldMessengerKey: _messengerKey,
+          theme: palette?.lightTheme ?? NovaTheme.light(),
+          darkTheme: palette?.darkTheme ?? NovaTheme.dark(),
           themeMode: settings.dark ? ThemeMode.dark : ThemeMode.light,
           locale: Locale(settings.language),
           builder: (context, child) {
@@ -61,10 +145,131 @@ class NovaApp extends StatelessWidget {
             settings: settings,
             sound: sound,
             onOpen: _open,
+            isPremium: hasAccess,
+            onOpenPremium: _openPaywall,
+            onOpenPrograms: _openPrograms,
+            onPrivacyOptions: _openPrivacyOptions,
+            bottomBanner:
+                hasAccess ? null : const HomeAdBanner(isPremium: false),
           ),
         );
       },
     );
+  }
+
+  void _openPaywall() {
+    unawaited(
+      _navigatorKey.currentState?.push(
+            novaRoute<void>(
+              PaywallPage(
+                storePrices: billing.catalog?.storePrices,
+                isPremium: billing.entitlement.isPremium,
+                onPurchase: (plan) => unawaited(billing.buyPlanId(plan)),
+                onRestore: () => unawaited(billing.restore()),
+              ),
+              reducedMotion: settings.reducedMotion,
+            ),
+          ) ??
+          Future<void>.value(),
+    );
+  }
+
+  void _openPrograms() {
+    unawaited(
+      _navigatorKey.currentState?.push(
+            novaRoute<void>(
+              ProgramsPage(
+                strings: settings.strings,
+                isPremium: _hasPremiumAccess,
+                reducedMotion: settings.reducedMotion,
+                onOpenExperience: (id) {
+                  final info = experienceById(id);
+                  unawaited(_open(info));
+                },
+                onLockedTap: _offerRewardedUnlock,
+              ),
+              reducedMotion: settings.reducedMotion,
+            ),
+          ) ??
+          Future<void>.value(),
+    );
+  }
+
+  /// Rewarded trial: explicit user choice, clear reward (24 h Premium),
+  /// paywall always offered as the alternative. Never forced.
+  void _offerRewardedUnlock() {
+    final context = _navigatorKey.currentContext;
+    if (context == null) return;
+    final s = settings.strings;
+    unawaited(
+      showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (sheetContext) {
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(24, 8, 24, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Text(
+                    s.t('premium.rewarded.title'),
+                    style: Theme.of(sheetContext)
+                        .textTheme
+                        .titleLarge
+                        ?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(s.t('premium.rewarded.desc')),
+                  const SizedBox(height: 20),
+                  FilledButton.icon(
+                    icon: const Icon(Icons.play_circle_outline_rounded),
+                    label: Text(s.t('premium.rewarded.cta')),
+                    onPressed: () {
+                      Navigator.of(sheetContext).pop();
+                      unawaited(
+                        AdsService.instance.showRewarded(
+                          isPremium: _hasPremiumAccess,
+                          isInSession: false,
+                          userInitiated: true,
+                          onReward: (_) {
+                            final expiry = _unlock.grantRewardedUnlock();
+                            unawaited(
+                              settings.setPremiumUnlockExpiryMs(
+                                expiry.millisecondsSinceEpoch,
+                              ),
+                            );
+                            if (mounted) setState(() {});
+                          },
+                          onUnavailable: () {
+                            _messengerKey.currentState?.showSnackBar(
+                              SnackBar(content: Text(s.t('billing.error'))),
+                            );
+                          },
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton(
+                    onPressed: () {
+                      Navigator.of(sheetContext).pop();
+                      _openPaywall();
+                    },
+                    child: Text(s.t('premium.unlock')),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  void _openPrivacyOptions() {
+    unawaited(AdsService.instance.showPrivacyOptionsForm());
   }
 
   Future<void> _open(ExperienceInfo info) async {

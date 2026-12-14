@@ -15,10 +15,11 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
+        // Final applicationId (unchanged since V3): Play Console products,
+        // AdMob app and store listing must all be created under this ID.
         applicationId = "com.elaprint.novarelax"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
+        // Flutter defaults (compileSdk/targetSdk 36, minSdk 24) satisfy
+        // google_mobile_ads 8.0.0, which requires compileSdk 36 / minSdk 24.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
@@ -31,8 +32,11 @@ android {
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
+            // Debug-key signed on purpose for now: this repo holds no keystore
+            // and no key.properties (git-ignored secrets). Release APK/AAB
+            // artifacts are test builds only, NOT Google Play submissions.
+            // Before store submission, wire a real upload keystore locally /
+            // via CI secrets (see docs/MIGRATION_V4.md).
             signingConfig = signingConfigs.getByName("debug")
         }
     }

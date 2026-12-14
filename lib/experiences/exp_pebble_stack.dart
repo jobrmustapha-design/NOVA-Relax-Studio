@@ -143,90 +143,101 @@ class _PebbleStackExperienceState extends State<PebbleStackExperience>
             setState(() => _paused = !_paused);
             novaHaptic(widget.settings);
           },
-          child: Column(
-            children: <Widget>[
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (BuildContext context, BoxConstraints _) {
-                    return Semantics(
-                      button: true,
-                      label: strings.t('addStone'),
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: _addStone,
-                        child: Stack(
-                          children: <Widget>[
-                            Positioned.fill(
-                              child: CustomPaint(
-                                painter: _StackPainter(
-                                  stones: List<_Stone>.of(_stones),
-                                  time: _time,
-                                  swayScale: widget.settings.reducedMotion
-                                      ? 0.15
-                                      : 1.0,
-                                  accent: info.color,
-                                  dark: Theme.of(context).brightness ==
-                                      Brightness.dark,
-                                ),
-                              ),
-                            ),
-                            if (_stones.isEmpty)
-                              Center(
-                                child: Text(
-                                  strings.t('tapToBegin'),
-                                  style:
-                                      Theme.of(context).textTheme.titleMedium,
-                                ),
-                              ),
-                            if (full)
-                              PositionedDirectional(
-                                top: 8,
-                                start: 0,
-                                end: 0,
-                                child: Center(
-                                  child: Chip(
-                                    avatar: const Icon(
-                                      Icons.check_circle_rounded,
-                                      size: 18,
-                                    ),
-                                    label: Text(strings.t('wellDone')),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+            child: Column(
+              children: <Widget>[
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (BuildContext context, BoxConstraints _) {
+                      return Semantics(
+                        button: true,
+                        label: strings.t('addStone'),
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: _addStone,
+                          child: Stack(
+                            children: <Widget>[
+                              Positioned.fill(
+                                child: CustomPaint(
+                                  painter: _StackPainter(
+                                    stones: List<_Stone>.of(_stones),
+                                    time: _time,
+                                    swayScale: widget.settings.reducedMotion
+                                        ? 0.15
+                                        : 1.0,
+                                    accent: info.color,
+                                    dark: Theme.of(context).brightness ==
+                                        Brightness.dark,
                                   ),
                                 ),
                               ),
-                          ],
+                              if (_stones.isEmpty)
+                                Center(
+                                  child: Text(
+                                    strings.t('tapToBegin'),
+                                    style:
+                                        Theme.of(context).textTheme.titleMedium,
+                                  ),
+                                ),
+                              if (full)
+                                PositionedDirectional(
+                                  top: 12,
+                                  start: 16,
+                                  end: 16,
+                                  child: Center(
+                                    child: Chip(
+                                      avatar: const Icon(
+                                        Icons.check_circle_rounded,
+                                        size: 18,
+                                      ),
+                                      label: Text(strings.t('wellDone')),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  strings.t('stackHint'),
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _stones.isEmpty ? null : _removeStone,
+                        icon: const Icon(Icons.remove_rounded),
+                        label: Text(
+                          strings.t('removeStone'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                    );
-                  },
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: _addStone,
+                        icon: const Icon(Icons.add_rounded),
+                        label: Text(
+                          strings.t('addStone'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                strings.t('stackHint'),
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _stones.isEmpty ? null : _removeStone,
-                      icon: const Icon(Icons.remove_rounded),
-                      label: Text(strings.t('removeStone')),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: _addStone,
-                      icon: const Icon(Icons.add_rounded),
-                      label: Text(strings.t('addStone')),
-                    ),
-                  ),
-                ],
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },

@@ -145,44 +145,47 @@ class _StarDriftExperienceState extends State<StarDriftExperience>
             setState(() => _paused = !_paused);
             novaHaptic(widget.settings);
           },
-          child: Column(
-            children: <Widget>[
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (BuildContext context, BoxConstraints c) {
-                    final Size size = Size(c.maxWidth, c.maxHeight);
-                    return Semantics(
-                      button: true,
-                      label: strings.t('starsHint'),
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTapDown: (TapDownDetails d) => _release(d, size),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(24),
-                          child: CustomPaint(
-                            size: size,
-                            painter: _SkyPainter(
-                              stars: List<_ShootingStar>.of(_stars),
-                              time: _time,
-                              twinkle: !widget.settings.reducedMotion,
-                              dark: Theme.of(context).brightness ==
-                                  Brightness.dark,
-                              accent: info.color,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: Column(
+              children: <Widget>[
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (BuildContext context, BoxConstraints c) {
+                      final Size size = Size(c.maxWidth, c.maxHeight);
+                      return Semantics(
+                        button: true,
+                        label: strings.t('starsHint'),
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTapDown: (TapDownDetails d) => _release(d, size),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(24),
+                            child: CustomPaint(
+                              size: size,
+                              painter: _SkyPainter(
+                                stars: List<_ShootingStar>.of(_stars),
+                                time: _time,
+                                twinkle: !widget.settings.reducedMotion,
+                                dark: Theme.of(context).brightness ==
+                                    Brightness.dark,
+                                accent: info.color,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                strings.t('starsHint'),
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
+                const SizedBox(height: 12),
+                Text(
+                  strings.t('starsHint'),
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
           ),
         );
       },

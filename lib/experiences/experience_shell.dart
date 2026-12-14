@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/experience.dart';
+import '../core/l10n.dart';
 import '../core/motion.dart';
 import '../core/nova_theme.dart';
 import '../core/settings.dart';
@@ -66,6 +67,123 @@ class ExperienceShell extends StatelessWidget {
     novaHaptic(settings);
   }
 
+  void _openSettings(BuildContext context) {
+    _tapFeedback();
+    unawaited(
+      Navigator.of(context).push<void>(
+        novaRoute<void>(
+          SettingsPage(settings: settings),
+          reducedMotion: settings.reducedMotion,
+        ),
+      ),
+    );
+  }
+
+  /// App-bar actions. On narrow screens the secondary actions (reset,
+  /// pause/resume, settings) move into an overflow menu so the title
+  /// keeps enough room and is never truncated; the favorite toggle
+  /// stays visible. Wide screens keep every icon inline.
+  List<Widget> _appBarActions(
+    BuildContext context,
+    S strings,
+    bool favorite,
+  ) {
+    final compact = MediaQuery.sizeOf(context).width < 480;
+    final favoriteButton = IconButton(
+      icon: Icon(
+        favorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+        color: favorite ? NovaColors.gold : null,
+      ),
+      tooltip: strings.t(favorite ? 'unfavorite' : 'favorite'),
+      onPressed: () {
+        unawaited(sound.play(favorite ? 'tap' : 'chime'));
+        novaHaptic(settings);
+        unawaited(settings.toggleFavorite(info.id));
+      },
+    );
+
+    if (!compact) {
+      return <Widget>[
+        favoriteButton,
+        if (onReset != null)
+          IconButton(
+            icon: const Icon(Icons.refresh_rounded),
+            tooltip: strings.t('reset'),
+            onPressed: () {
+              _tapFeedback();
+              onReset!();
+            },
+          ),
+        if (onTogglePause != null)
+          IconButton(
+            icon: Icon(
+              paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+            ),
+            tooltip: strings.t(paused ? 'resume' : 'pause'),
+            onPressed: () {
+              _tapFeedback();
+              onTogglePause!();
+            },
+          ),
+        IconButton(
+          icon: const Icon(Icons.tune_rounded),
+          tooltip: strings.t('settings'),
+          onPressed: () => _openSettings(context),
+        ),
+        const SizedBox(width: 4),
+      ];
+    }
+
+    PopupMenuItem<String> menuItem(
+      String value,
+      IconData icon,
+      String label,
+    ) {
+      return PopupMenuItem<String>(
+        value: value,
+        child: Row(
+          children: <Widget>[
+            Icon(icon, size: 20),
+            const SizedBox(width: 12),
+            Flexible(child: Text(label)),
+          ],
+        ),
+      );
+    }
+
+    return <Widget>[
+      favoriteButton,
+      PopupMenuButton<String>(
+        icon: const Icon(Icons.more_vert_rounded),
+        tooltip: strings.t('moreOptions'),
+        onSelected: (value) {
+          switch (value) {
+            case 'reset':
+              _tapFeedback();
+              onReset?.call();
+            case 'pause':
+              _tapFeedback();
+              onTogglePause?.call();
+            case 'settings':
+              _openSettings(context);
+          }
+        },
+        itemBuilder: (context) => <PopupMenuEntry<String>>[
+          if (onReset != null)
+            menuItem('reset', Icons.refresh_rounded, strings.t('reset')),
+          if (onTogglePause != null)
+            menuItem(
+              'pause',
+              paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+              strings.t(paused ? 'resume' : 'pause'),
+            ),
+          menuItem('settings', Icons.tune_rounded, strings.t('settings')),
+        ],
+      ),
+      const SizedBox(width: 4),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     // Rebuild the frame when settings change (favorite toggled, language
@@ -118,76 +236,32 @@ class ExperienceShell extends StatelessWidget {
               title: Row(
                 children: <Widget>[
                   Container(
-                    width: 36,
-                    height: 36,
+                    width: 32,
+                    height: 32,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: info.color.withValues(alpha: dark ? 0.22 : 0.18),
                     ),
-                    child: Icon(info.icon, size: 19, color: info.color),
+                    child: Icon(info.icon, size: 18, color: info.color),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 8),
+                  // Never ellipsized: the name scales down slightly if
+                  // space is tight (long names + several actions), so
+                  // "Breathing Glow" & co. always stay fully readable.
                   Expanded(
-                    child: Text(
-                      strings.expName(info.id),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        strings.expName(info.id),
+                        maxLines: 1,
+                        softWrap: false,
+                      ),
                     ),
                   ),
                 ],
               ),
-              actions: <Widget>[
-                IconButton(
-                  icon: Icon(
-                    favorite
-                        ? Icons.favorite_rounded
-                        : Icons.favorite_border_rounded,
-                    color: favorite ? NovaColors.gold : null,
-                  ),
-                  tooltip: strings.t(favorite ? 'unfavorite' : 'favorite'),
-                  onPressed: () {
-                    unawaited(sound.play(favorite ? 'tap' : 'chime'));
-                    novaHaptic(settings);
-                    unawaited(settings.toggleFavorite(info.id));
-                  },
-                ),
-                if (onReset != null)
-                  IconButton(
-                    icon: const Icon(Icons.refresh_rounded),
-                    tooltip: strings.t('reset'),
-                    onPressed: () {
-                      _tapFeedback();
-                      onReset!();
-                    },
-                  ),
-                if (onTogglePause != null)
-                  IconButton(
-                    icon: Icon(
-                      paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
-                    ),
-                    tooltip: strings.t(paused ? 'resume' : 'pause'),
-                    onPressed: () {
-                      _tapFeedback();
-                      onTogglePause!();
-                    },
-                  ),
-                IconButton(
-                  icon: const Icon(Icons.tune_rounded),
-                  tooltip: strings.t('settings'),
-                  onPressed: () {
-                    _tapFeedback();
-                    unawaited(
-                      Navigator.of(context).push<void>(
-                        novaRoute<void>(
-                          SettingsPage(settings: settings),
-                          reducedMotion: settings.reducedMotion,
-                        ),
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(width: 4),
-              ],
+              actions: _appBarActions(context, strings, favorite),
             ),
             body: SafeArea(
               top: false,

@@ -152,8 +152,11 @@ class _ColorMatchExperienceState extends State<ColorMatchExperience> {
       footerText: _allMatched
           ? strings.t('wellDone')
           : '${strings.t('pairsFound')}: $_pairsFound/${_pairs.length}',
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+      // Flexible grid + pinned button: the cards shrink to the space left
+      // above the shuffle button, which is therefore always visible
+      // without scrolling, on any screen height.
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
@@ -161,6 +164,8 @@ class _ColorMatchExperienceState extends State<ColorMatchExperience> {
               children: [
                 Text(
                   strings.t('matchHint'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
                   style: theme.textTheme.titleMedium,
                 ),
@@ -176,39 +181,59 @@ class _ColorMatchExperienceState extends State<ColorMatchExperience> {
                       color: info.color,
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      _allMatched
-                          ? strings.t('wellDone')
-                          : '${strings.t('pairsFound')}: '
-                              '$_pairsFound/${_pairs.length}',
-                      style: theme.textTheme.bodyLarge,
+                    Flexible(
+                      child: Text(
+                        _allMatched
+                            ? strings.t('wellDone')
+                            : '${strings.t('pairsFound')}: '
+                                '$_pairsFound/${_pairs.length}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyLarge,
+                      ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 18),
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final columns = constraints.maxWidth > 480 ? 4 : 3;
-                    return GridView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: _cards.length,
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: columns,
-                        crossAxisSpacing: 12,
-                        mainAxisSpacing: 12,
-                        childAspectRatio: 0.82,
-                      ),
-                      itemBuilder: (context, index) =>
-                          _buildCard(context, index),
-                    );
-                  },
+                const SizedBox(height: 14),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final columns = constraints.maxWidth > 480 ? 4 : 3;
+                      final rows = (_cards.length / columns).ceil();
+                      const spacing = 12.0;
+                      final cellWidth =
+                          (constraints.maxWidth - spacing * (columns - 1)) /
+                              columns;
+                      final cellHeight =
+                          (constraints.maxHeight - spacing * (rows - 1)) / rows;
+                      // Exact aspect ratio: the whole grid fits the
+                      // available height, nothing is cut off.
+                      final aspect =
+                          cellHeight > 0 ? cellWidth / cellHeight : 0.82;
+                      return GridView.builder(
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: _cards.length,
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: columns,
+                          crossAxisSpacing: spacing,
+                          mainAxisSpacing: spacing,
+                          childAspectRatio: aspect,
+                        ),
+                        itemBuilder: (context, index) =>
+                            _buildCard(context, index),
+                      );
+                    },
+                  ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
                 FilledButton.tonalIcon(
                   onPressed: _shuffle,
                   icon: const Icon(Icons.shuffle_rounded),
-                  label: Text(strings.t('shuffle')),
+                  label: Text(
+                    strings.t('shuffle'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ],
             ),
@@ -237,7 +262,10 @@ class _ColorMatchExperienceState extends State<ColorMatchExperience> {
       child: Stack(
         children: [
           Center(
-            child: Icon(style.icon, size: 38, color: style.color),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Icon(style.icon, size: 38, color: style.color),
+            ),
           ),
           if (card.matched)
             PositionedDirectional(
@@ -270,10 +298,13 @@ class _ColorMatchExperienceState extends State<ColorMatchExperience> {
         ),
       ),
       child: Center(
-        child: Icon(
-          Icons.auto_awesome_rounded,
-          size: 26,
-          color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.55),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Icon(
+            Icons.auto_awesome_rounded,
+            size: 26,
+            color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.55),
+          ),
         ),
       ),
     );

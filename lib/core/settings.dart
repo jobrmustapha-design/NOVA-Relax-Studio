@@ -29,6 +29,10 @@ class NovaSettings extends ChangeNotifier {
   static const String _kSessions = 'nova3.sessions';
   static const String _kTotalSeconds = 'nova3.totalSeconds';
   static const String _kLastExperience = 'nova3.lastExperience';
+  static const String _kPremiumTheme = 'nova4.premiumTheme';
+  static const String _kPremiumUnlockExpiryMs = 'nova4.premiumUnlockExpiryMs';
+  static const String _kAmbience = 'nova4.ambience';
+  static const String _kAmbienceVolume = 'nova4.ambienceVolume';
 
   static const Set<String> _supportedLanguages = <String>{'en', 'fr', 'ar'};
 
@@ -44,6 +48,16 @@ class NovaSettings extends ChangeNotifier {
 
   /// [ExperienceId.name] of the most recently completed session, if any.
   String? lastExperience;
+
+  /// Selected premium theme id name (only applied with premium access).
+  String? premiumTheme;
+
+  /// Rewarded temporary-unlock expiry (epoch ms); not a payment proof.
+  int? premiumUnlockExpiryMs;
+
+  /// Selected premium ambience name, or null for none.
+  String? ambience;
+  double ambienceVolume = 0.6;
 
   /// Localized strings for the current [language].
   S get strings => S(language);
@@ -72,6 +86,16 @@ class NovaSettings extends ChangeNotifier {
     final last = _readString(prefs, _kLastExperience);
     settings.lastExperience =
         (last != null && _isExperienceName(last)) ? last : null;
+    settings.premiumTheme = _readString(prefs, _kPremiumTheme);
+    final unlockMs = _readInt(prefs, _kPremiumUnlockExpiryMs, 0);
+    settings.premiumUnlockExpiryMs = unlockMs > 0 ? unlockMs : null;
+    settings.ambience = _readString(prefs, _kAmbience);
+    try {
+      settings.ambienceVolume =
+          (prefs.getDouble(_kAmbienceVolume) ?? 0.6).clamp(0.0, 1.0);
+    } catch (_) {
+      settings.ambienceVolume = 0.6;
+    }
     return settings;
   }
 
@@ -111,6 +135,50 @@ class NovaSettings extends ChangeNotifier {
     await _writeBool(_kReminder, v);
   }
 
+  Future<void> setPremiumTheme(String? v) async {
+    premiumTheme = v;
+    notifyListeners();
+    if (v == null) {
+      try {
+        await _prefs?.remove(_kPremiumTheme);
+      } catch (_) {}
+    } else {
+      await _writeString(_kPremiumTheme, v);
+    }
+  }
+
+  Future<void> setPremiumUnlockExpiryMs(int? v) async {
+    premiumUnlockExpiryMs = v;
+    notifyListeners();
+    if (v == null) {
+      try {
+        await _prefs?.remove(_kPremiumUnlockExpiryMs);
+      } catch (_) {}
+    } else {
+      await _writeInt(_kPremiumUnlockExpiryMs, v);
+    }
+  }
+
+  Future<void> setAmbience(String? v) async {
+    ambience = v;
+    notifyListeners();
+    if (v == null) {
+      try {
+        await _prefs?.remove(_kAmbience);
+      } catch (_) {}
+    } else {
+      await _writeString(_kAmbience, v);
+    }
+  }
+
+  Future<void> setAmbienceVolume(double v) async {
+    ambienceVolume = v.clamp(0.0, 1.0);
+    notifyListeners();
+    try {
+      await _prefs?.setDouble(_kAmbienceVolume, ambienceVolume);
+    } catch (_) {}
+  }
+
   bool isFavorite(ExperienceId id) => favorites.contains(id.name);
 
   Future<void> toggleFavorite(ExperienceId id) async {
@@ -146,6 +214,10 @@ class NovaSettings extends ChangeNotifier {
     sessions = 0;
     totalSeconds = 0;
     lastExperience = null;
+    premiumTheme = null;
+    premiumUnlockExpiryMs = null;
+    ambience = null;
+    ambienceVolume = 0.6;
     notifyListeners();
 
     final prefs = _prefs;
@@ -161,6 +233,10 @@ class NovaSettings extends ChangeNotifier {
       _kSessions,
       _kTotalSeconds,
       _kLastExperience,
+      _kPremiumTheme,
+      _kPremiumUnlockExpiryMs,
+      _kAmbience,
+      _kAmbienceVolume,
     ]) {
       try {
         await prefs.remove(key);

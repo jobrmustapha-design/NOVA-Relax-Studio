@@ -130,40 +130,53 @@ class _QuietPatternsExperienceState extends State<QuietPatternsExperience> {
             ),
             const SizedBox(height: 16),
             // Target motif preview next to a gentle progress indicator.
+            // Flexible column: on narrow screens the texts ellipsize
+            // instead of pushing the preview off the edge.
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 _buildTargetPreview(context),
                 const SizedBox(width: 20),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          _complete
-                              ? Icons.check_circle_rounded
-                              : Icons.grid_view_rounded,
-                          size: 20,
-                          color:
-                              _complete ? const Color(0xFFEBCB83) : info.color,
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            _complete
+                                ? Icons.check_circle_rounded
+                                : Icons.grid_view_rounded,
+                            size: 20,
+                            color: _complete
+                                ? const Color(0xFFEBCB83)
+                                : info.color,
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              _complete
+                                  ? strings.t('patternComplete')
+                                  : '$_matched/$_tileCount',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodyLarge,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      FilledButton.tonalIcon(
+                        onPressed: _newPattern,
+                        icon: const Icon(Icons.auto_awesome_rounded),
+                        label: Text(
+                          strings.t('newPattern'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        const SizedBox(width: 8),
-                        Text(
-                          _complete
-                              ? strings.t('patternComplete')
-                              : '$_matched/$_tileCount',
-                          style: theme.textTheme.bodyLarge,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    FilledButton.tonalIcon(
-                      onPressed: _newPattern,
-                      icon: const Icon(Icons.auto_awesome_rounded),
-                      label: Text(strings.t('newPattern')),
-                    ),
-                  ],
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),

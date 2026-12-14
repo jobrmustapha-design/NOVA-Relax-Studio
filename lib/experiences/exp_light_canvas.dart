@@ -323,9 +323,14 @@ class _LightCanvasExperienceState extends State<LightCanvasExperience> {
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
                             const SizedBox(width: 8),
-                            Text(
-                              strings.t('brushSize'),
-                              style: theme.textTheme.labelLarge,
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 110),
+                              child: Text(
+                                strings.t('brushSize'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelLarge,
+                              ),
                             ),
                             Expanded(
                               child: Slider(

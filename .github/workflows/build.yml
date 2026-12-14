@@ -1,14 +1,19 @@
 name: Build NOVA Relax Studio
 
-# CI for NOVA Relax Studio V3 Pro.
-# Runs analysis + tests and builds debug and release APKs.
+# CI for NOVA Relax Studio V4 (business: NOVA Premium + AdMob, test IDs).
+# Runs analysis + tests and builds a debug APK, a release APK and a
+# release AAB, then publishes them to the v4.0.0-test GitHub Release.
 #
 # Signing note: this repo contains no keystore and no key.properties
 # (git-ignored secrets). The standard Flutter template therefore signs the
-# --release APK with the debug key. That artifact is for testing/sideloading
-# only and is NOT publishable on Google Play. For a store build, provide a
-# real upload keystore via CI secrets and wire android/key.properties from
-# those secrets in a dedicated release workflow.
+# --release APK/AAB with the debug key. Those artifacts are for
+# testing/sideloading only and are NOT publishable on Google Play. For a
+# store build, provide a real upload keystore via CI secrets and wire
+# android/key.properties from those secrets in a dedicated release workflow.
+#
+# AdMob note: AndroidManifest.xml carries Google's TEST App ID
+# (ca-app-pub-3940256099942544~3347511713). CI builds only ever serve test
+# ads until Mustapha's real AdMob IDs are configured (docs/MIGRATION_V4.md).
 
 on:
   push:
@@ -24,7 +29,7 @@ concurrency:
 
 jobs:
   build:
-    name: Analyze, test & build APKs
+    name: Analyze, test & build APKs + AAB
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -64,38 +69,50 @@ jobs:
           set -o pipefail
           flutter build apk --release 2>&1 | tee build-release.log
 
+      - name: Build release AAB (debug-key signed, see header note)
+        run: |
+          set -o pipefail
+          flutter build appbundle --release 2>&1 | tee build-aab.log
+
       # Job logs require admin rights via API; publish the build log to the
       # public test release on failure so the cause is diagnosable.
       - name: Publish build log on failure
         if: failure() && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.0.0-test
-          name: NOVA Relax Studio V3 Pro — test builds
+          tag_name: v4.0.0-test
+          name: NOVA Relax Studio V4 — test builds
           files: |
             build-debug.log
             build-release.log
+            build-aab.log
 
-      - name: Upload APK artifacts
+      - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: nova-relax-studio-apks
+          name: nova-relax-studio-builds
           path: |
             build/app/outputs/flutter-apk/app-debug.apk
             build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish APKs to GitHub Release (test builds)
+      - name: Publish builds to GitHub Release (test builds)
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.0.0-test
-          name: NOVA Relax Studio V3 Pro — test builds
+          tag_name: v4.0.0-test
+          name: NOVA Relax Studio V4 — test builds
           body: |
-            Test APKs built by GitHub Actions from main.
-            app-release.apk is signed with the debug key (no production keystore in repo):
-            suitable for testing on a personal device, NOT for Google Play submission.
+            Test builds built by GitHub Actions from main (version 4.0.0+4).
+            app-release.apk and app-release.aab are signed with the debug key
+            (no production keystore in repo): suitable for testing on a
+            personal device, NOT for Google Play submission.
+            AdMob uses Google's TEST App ID: test ads only, no revenue.
+            NOVA Premium purchases require the products to be created in
+            Play Console first (see docs/MIGRATION_V4.md).
           files: |
             build/app/outputs/flutter-apk/app-debug.apk
             build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/bundle/release/app-release.aab

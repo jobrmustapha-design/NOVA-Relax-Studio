@@ -44,6 +44,66 @@ const Map<ExperienceId, String> _expNames = <ExperienceId, String>{
 
 const Map<String, Map<String, String>> _strings = <String, Map<String, String>>{
   'en': <String, String>{
+    'moreOptions': 'More options',
+    'paywall.cta': 'Go Premium',
+    'paywall.autoRenew':
+        'Subscription renews automatically, cancel anytime on Google Play. Lifetime is a one-time payment.',
+    'paywall.included': 'Included',
+    'paywall.notIncluded': 'Not included',
+    'paywall.feature.experiences': 'The twelve relaxing experiences',
+    'paywall.feature.favorites': 'Favorites and offline mode',
+    'paywall.feature.guided': 'Guided programs',
+    'paywall.feature.personalization': 'Advanced personalization',
+    'program.title': 'Guided programs',
+    'program.subtitle':
+        'Curated sequences that chain the experiences, step by step.',
+    'program.steps': 'steps',
+    'program.breathing.title': 'Breathing',
+    'program.breathing.desc': 'Slow the breath down, then keep it slow.',
+    'premium.locked': 'Part of NOVA Premium',
+    'premium.unlock': 'Unlock Premium',
+    'premium.freeNote':
+        'The twelve experiences stay free — Premium adds guided programs and extra themes.',
+    'premium.feature.themes.title': 'Four premium themes',
+    'premium.feature.themes.desc':
+        'Forest, Dusk, Deep Ocean and Powder Rose, in light and dark.',
+    'premium.feature.programs.title': 'Guided programs',
+    'premium.feature.programs.desc':
+        'Sleep, Breathing and Focus sequences that chain the experiences for you.',
+    'premium.theme.forest.name': 'Forest',
+    'premium.theme.forest.desc': 'Deep green night with a mint glow.',
+    'premium.theme.dusk.name': 'Dusk',
+    'premium.theme.dusk.desc': 'Plum twilight warmed by coral light.',
+    'premium.theme.deepOcean.name': 'Deep Ocean',
+    'premium.theme.deepOcean.desc': 'Abyssal blue with a bright cyan current.',
+    'premium.theme.powderRose.name': 'Powder Rose',
+    'premium.theme.powderRose.desc': 'Powdered rose on dark plum.',
+    'premium.rewarded.title': 'Try Premium for 24 hours',
+    'premium.rewarded.desc':
+        'Watch a short video to unlock Premium for a full day.',
+    'premium.rewarded.cta': 'Watch and unlock',
+    'ambience.title': 'Premium ambiences',
+    'ambience.rain': 'Soft rain',
+    'ambience.forest': 'Forest',
+    'ambience.waves': 'Waves',
+    'ambience.night': 'Night',
+    'ambience.off': 'Off',
+    'ambience.volume': 'Ambience volume',
+    'program.sleep.step1.guide': 'Breathe with the glow, slower each time.',
+    'program.sleep.step2.guide': 'Let the colors drift without guiding them.',
+    'program.sleep.step3.guide': 'Release a few stars, then simply watch.',
+    'program.sleep.step4.guide': 'One last ripple, watched until stillness.',
+    'program.breathing.step1.guide':
+        'Follow the glow: in as it grows, out as it softens.',
+    'program.breathing.step2.guide': 'Touch the water once per breath out.',
+    'program.breathing.step3.guide':
+        'Let the small worlds circle at your breathing pace.',
+    'program.breathing.step4.guide':
+        'Return to the glow for the last slow breaths.',
+    'program.focus.step1.guide': 'Complete the pattern, tile by tile.',
+    'program.focus.step2.guide': 'Find each pair before moving to the next.',
+    'program.focus.step3.guide': 'Place each pebble with full attention.',
+    'program.focus.step4.guide': 'Rake one slow line to close the session.',
     'appTagline': 'A quiet moment, whenever you need one.',
     'homeTitle': 'Take a gentle pause',
     'homeSubtitle':
@@ -191,6 +251,63 @@ const Map<String, Map<String, String>> _strings = <String, Map<String, String>>{
     'exp.quietPatterns.desc':
         'Tap the tiles to reveal a calm pattern, piece by piece, with no mistakes possible.',
     'exp.quietPatterns.prompt': 'Tap a tile and see what appears.',
+    'paywall.title': 'NOVA Premium',
+    'paywall.subtitle':
+        'Unlock every theme, ambience and guided program, with no ads — and keep your calm uninterrupted.',
+    'paywall.free': 'Continue for free',
+    'paywall.premium': 'Premium',
+    'paywall.monthly': 'Monthly',
+    'paywall.annual': 'Annual',
+    'paywall.lifetime': 'Lifetime',
+    'paywall.restore': 'Restore purchases',
+    'paywall.indicative':
+        'Indicative prices — the final price is shown by Google Play before you confirm. Subscriptions renew automatically until cancelled.',
+    'paywall.privacy': 'Privacy policy',
+    'paywall.terms': 'Terms of use',
+    'paywall.current': 'Current plan',
+    'paywall.bestValue': 'Best value',
+    'paywall.perMonth': 'per month',
+    'paywall.perYear': 'per year',
+    'paywall.once': 'one-time payment',
+    'paywall.feature.noAds': 'No ads',
+    'paywall.feature.themes': 'All premium themes',
+    'paywall.feature.ambiences': 'All sound ambiences',
+    'paywall.feature.programs': 'All guided programs',
+    'paywall.feature.customization': 'Advanced customization',
+    'program.sleep.title': 'Sleep',
+    'program.sleep.desc':
+        'A gentle guided wind-down to end the day in calm, step by step.',
+    'program.sleep.description':
+        'A gentle guided wind-down to end the day in calm, step by step.',
+    'program.breath.title': 'Breathing',
+    'program.breath.desc':
+        'Slow, guided breathing exercises to settle your body and mind.',
+    'program.breath.description':
+        'Slow, guided breathing exercises to settle your body and mind.',
+    'program.focus.title': 'Focus',
+    'program.focus.desc':
+        'Short guided sessions to gather your attention, one moment at a time.',
+    'program.focus.description':
+        'Short guided sessions to gather your attention, one moment at a time.',
+    'program.start': 'Start program',
+    'program.step': 'Step',
+    'program.locked': 'Included with Premium',
+    'premium.title': 'Premium',
+    'premium.themes': 'Premium themes',
+    'premium.ambiences': 'Premium ambiences',
+    'premium.programs': 'Premium programs',
+    'ads.rewardTitle': 'Watch an ad, unlock a moment of calm',
+    'ads.rewardDesc':
+        'Watch a short rewarded ad to temporarily unlock this content. No purchase needed.',
+    'ads.consentTitle': 'Your ad choices',
+    'billing.error':
+        'Something went wrong with the purchase. Please try again.',
+    'billing.pending':
+        'Purchase pending — it will be confirmed once payment completes.',
+    'billing.restored': 'Your purchases have been restored.',
+    'billing.none': 'No previous purchase found for this account.',
+    'settings.premium': 'NOVA Premium',
+    'settings.manage': 'Manage subscription',
   },
   'fr': <String, String>{
     'appTagline': 'Un moment de calme, quand vous en avez besoin.',
@@ -350,6 +467,63 @@ const Map<String, Map<String, String>> _strings = <String, Map<String, String>>{
     'exp.quietPatterns.desc':
         'Touchez les tuiles pour révéler un motif calme, pièce par pièce, sans erreur possible.',
     'exp.quietPatterns.prompt': 'Touchez une tuile et voyez ce qui apparaît.',
+    'paywall.title': 'NOVA Premium',
+    'paywall.subtitle':
+        'Débloquez tous les thèmes, toutes les ambiances et tous les programmes guidés, sans publicité — et gardez votre calme sans interruption.',
+    'paywall.free': 'Continuer gratuitement',
+    'paywall.premium': 'Premium',
+    'paywall.monthly': 'Mensuel',
+    'paywall.annual': 'Annuel',
+    'paywall.lifetime': 'À vie',
+    'paywall.restore': 'Restaurer les achats',
+    'paywall.indicative':
+        'Prix indicatifs — le prix final est affiché par Google Play avant confirmation. Les abonnements se renouvellent automatiquement jusqu’à annulation.',
+    'paywall.privacy': 'Politique de confidentialité',
+    'paywall.terms': 'Conditions d’utilisation',
+    'paywall.current': 'Formule actuelle',
+    'paywall.bestValue': 'Meilleure offre',
+    'paywall.perMonth': 'par mois',
+    'paywall.perYear': 'par an',
+    'paywall.once': 'paiement unique',
+    'paywall.feature.noAds': 'Sans publicité',
+    'paywall.feature.themes': 'Tous les thèmes premium',
+    'paywall.feature.ambiences': 'Toutes les ambiances sonores',
+    'paywall.feature.programs': 'Tous les programmes guidés',
+    'paywall.feature.customization': 'Personnalisation avancée',
+    'program.sleep.title': 'Sommeil',
+    'program.sleep.desc':
+        'Un rituel guidé tout en douceur pour terminer la journée dans le calme, étape par étape.',
+    'program.sleep.description':
+        'Un rituel guidé tout en douceur pour terminer la journée dans le calme, étape par étape.',
+    'program.breath.title': 'Respiration',
+    'program.breath.desc':
+        'Des exercices de respiration lente et guidée pour apaiser le corps et l’esprit.',
+    'program.breath.description':
+        'Des exercices de respiration lente et guidée pour apaiser le corps et l’esprit.',
+    'program.focus.title': 'Concentration',
+    'program.focus.desc':
+        'De courtes séances guidées pour rassembler votre attention, un moment à la fois.',
+    'program.focus.description':
+        'De courtes séances guidées pour rassembler votre attention, un moment à la fois.',
+    'program.start': 'Commencer le programme',
+    'program.step': 'Étape',
+    'program.locked': 'Inclus avec Premium',
+    'premium.title': 'Premium',
+    'premium.themes': 'Thèmes premium',
+    'premium.ambiences': 'Ambiances premium',
+    'premium.programs': 'Programmes premium',
+    'ads.rewardTitle': 'Regardez une publicité, débloquez un moment de calme',
+    'ads.rewardDesc':
+        'Regardez une courte publicité récompensée pour débloquer temporairement ce contenu. Aucun achat nécessaire.',
+    'ads.consentTitle': 'Vos choix publicitaires',
+    'billing.error':
+        'Une erreur est survenue pendant l’achat. Veuillez réessayer.',
+    'billing.pending':
+        'Achat en attente — il sera confirmé une fois le paiement terminé.',
+    'billing.restored': 'Vos achats ont été restaurés.',
+    'billing.none': 'Aucun achat précédent trouvé pour ce compte.',
+    'settings.premium': 'NOVA Premium',
+    'settings.manage': 'Gérer l’abonnement',
   },
   'ar': <String, String>{
     'appTagline': 'لحظة هدوء، متى احتجت إليها.',
@@ -492,5 +666,57 @@ const Map<String, Map<String, String>> _strings = <String, Map<String, String>>{
     'exp.quietPatterns.desc':
         'المس البلاطات لكشف نمط هادئ، قطعة بعد قطعة، دون أي إمكانية للخطأ.',
     'exp.quietPatterns.prompt': 'المس بلاطة وانظر ما الذي يظهر.',
+    'paywall.title': 'NOVA Premium',
+    'paywall.subtitle':
+        'افتح جميع السمات والأجواء والبرامج الموجَّهة، دون إعلانات — وحافظ على هدوئك دون انقطاع.',
+    'paywall.free': 'المتابعة مجانًا',
+    'paywall.premium': 'بريميوم',
+    'paywall.monthly': 'شهري',
+    'paywall.annual': 'سنوي',
+    'paywall.lifetime': 'مدى الحياة',
+    'paywall.restore': 'استعادة المشتريات',
+    'paywall.indicative':
+        'الأسعار استرشادية — سيظهر السعر النهائي في Google Play قبل التأكيد. تتجدّد الاشتراكات تلقائيًا حتى إلغائها.',
+    'paywall.privacy': 'سياسة الخصوصية',
+    'paywall.terms': 'شروط الاستخدام',
+    'paywall.current': 'الخطة الحالية',
+    'paywall.bestValue': 'الأفضل قيمة',
+    'paywall.perMonth': 'في الشهر',
+    'paywall.perYear': 'في السنة',
+    'paywall.once': 'دفعة واحدة',
+    'paywall.feature.noAds': 'بدون إعلانات',
+    'paywall.feature.themes': 'جميع سمات بريميوم',
+    'paywall.feature.ambiences': 'جميع الأجواء الصوتية',
+    'paywall.feature.programs': 'جميع البرامج الموجَّهة',
+    'paywall.feature.customization': 'تخصيص متقدّم',
+    'program.sleep.title': 'النوم',
+    'program.sleep.desc': 'طقوس موجَّهة ولطيفة لإنهاء اليوم بهدوء، خطوة بخطوة.',
+    'program.sleep.description':
+        'طقوس موجَّهة ولطيفة لإنهاء اليوم بهدوء، خطوة بخطوة.',
+    'program.breath.title': 'التنفس',
+    'program.breath.desc': 'تمارين تنفّس بطيئة وموجَّهة لتهدئة الجسم والعقل.',
+    'program.breath.description':
+        'تمارين تنفّس بطيئة وموجَّهة لتهدئة الجسم والعقل.',
+    'program.focus.title': 'التركيز',
+    'program.focus.desc': 'جلسات قصيرة وموجَّهة لجمع انتباهك، لحظة بعد لحظة.',
+    'program.focus.description':
+        'جلسات قصيرة وموجَّهة لجمع انتباهك، لحظة بعد لحظة.',
+    'program.start': 'بدء البرنامج',
+    'program.step': 'الخطوة',
+    'program.locked': 'مشمول مع بريميوم',
+    'premium.title': 'بريميوم',
+    'premium.themes': 'سمات بريميوم',
+    'premium.ambiences': 'أجواء بريميوم',
+    'premium.programs': 'برامج بريميوم',
+    'ads.rewardTitle': 'شاهد إعلانًا وافتح لحظة من الهدوء',
+    'ads.rewardDesc':
+        'شاهد إعلانًا قصيرًا بمكافأة لفتح هذا المحتوى مؤقتًا. لا حاجة إلى الشراء.',
+    'ads.consentTitle': 'خيارات الإعلانات الخاصة بك',
+    'billing.error': 'حدث خطأ أثناء الشراء. يرجى المحاولة مرة أخرى.',
+    'billing.pending': 'الشراء قيد الانتظار — سيتم تأكيده بعد اكتمال الدفع.',
+    'billing.restored': 'تمت استعادة مشترياتك.',
+    'billing.none': 'لم يتم العثور على أي شراء سابق لهذا الحساب.',
+    'settings.premium': 'NOVA Premium',
+    'settings.manage': 'إدارة الاشتراك',
   },
 };

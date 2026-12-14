@@ -155,89 +155,102 @@ class _BreathingGlowExperienceState extends State<BreathingGlowExperience>
           onReset: _reset,
           paused: !_running,
           onTogglePause: _toggle,
-          child: Column(
-            children: <Widget>[
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (BuildContext context, BoxConstraints c) {
-                    final double side = math.min(c.maxWidth, c.maxHeight);
-                    return Center(
-                      child: Semantics(
-                        button: true,
-                        label:
-                            _running ? strings.t('pause') : strings.t('resume'),
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: _toggle,
-                          child: SizedBox(
-                            width: side,
-                            height: side,
-                            child: Stack(
-                              alignment: Alignment.center,
-                              children: <Widget>[
-                                CustomPaint(
-                                  size: Size(side, side),
-                                  painter: _GlowPainter(
-                                    scale: _scale,
-                                    progress: _phaseProgress,
-                                    color: info.color,
-                                    reducedMotion:
-                                        widget.settings.reducedMotion,
-                                  ),
-                                ),
-                                Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: <Widget>[
-                                    Text(
-                                      _started
-                                          ? _phaseLabel()
-                                          : strings.t('tapToBegin'),
-                                      textAlign: TextAlign.center,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .headlineSmall,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+            child: Column(
+              children: <Widget>[
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (BuildContext context, BoxConstraints c) {
+                      final double side = math.min(c.maxWidth, c.maxHeight);
+                      return Center(
+                        child: Semantics(
+                          button: true,
+                          label: _running
+                              ? strings.t('pause')
+                              : strings.t('resume'),
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: _toggle,
+                            child: SizedBox(
+                              width: side,
+                              height: side,
+                              child: Stack(
+                                alignment: Alignment.center,
+                                children: <Widget>[
+                                  CustomPaint(
+                                    size: Size(side, side),
+                                    painter: _GlowPainter(
+                                      scale: _scale,
+                                      progress: _phaseProgress,
+                                      color: info.color,
+                                      reducedMotion:
+                                          widget.settings.reducedMotion,
                                     ),
-                                    if (_started) ...<Widget>[
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        '$secondsLeft',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleLarge,
+                                  ),
+                                  Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: <Widget>[
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 24,
+                                        ),
+                                        child: Text(
+                                          _started
+                                              ? _phaseLabel()
+                                              : strings.t('tapToBegin'),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          textAlign: TextAlign.center,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .headlineSmall,
+                                        ),
                                       ),
+                                      if (_started) ...<Widget>[
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          '$secondsLeft',
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleLarge,
+                                        ),
+                                      ],
                                     ],
-                                  ],
-                                ),
-                              ],
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                strings.t('breathHint'),
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 12),
-              FilledButton.icon(
-                onPressed: _toggle,
-                icon: Icon(
-                  _running ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                const SizedBox(height: 8),
+                Text(
+                  strings.t('breathHint'),
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
-                label: Text(
-                  !_started
-                      ? strings.t('tapToBegin')
-                      : _running
-                          ? strings.t('pause')
-                          : strings.t('resume'),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: _toggle,
+                  icon: Icon(
+                    _running ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                  ),
+                  label: Text(
+                    !_started
+                        ? strings.t('tapToBegin')
+                        : _running
+                            ? strings.t('pause')
+                            : strings.t('resume'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },

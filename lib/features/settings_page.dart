@@ -6,6 +6,7 @@ import '../core/motion.dart';
 import '../core/nova_theme.dart';
 import '../core/settings.dart';
 import '../core/sound.dart';
+import '../core/premium_themes.dart';
 import '../core/widgets.dart';
 
 /// Settings for NOVA Relax Studio.
@@ -14,9 +15,22 @@ import '../core/widgets.dart';
 /// notification is scheduled (the gentle reminder is only a stored
 /// preference, and its subtitle says so honestly via l10n).
 class SettingsPage extends StatelessWidget {
-  const SettingsPage({super.key, required this.settings});
+  const SettingsPage({
+    super.key,
+    required this.settings,
+    this.sound,
+    this.isPremium = false,
+    this.onOpenPremium,
+    this.onPrivacyOptions,
+  });
 
   final NovaSettings settings;
+  final NovaSound? sound;
+
+  /// Premium access (validated purchase or active rewarded unlock).
+  final bool isPremium;
+  final VoidCallback? onOpenPremium;
+  final VoidCallback? onPrivacyOptions;
 
   @override
   Widget build(BuildContext context) {
@@ -54,6 +68,12 @@ class SettingsPage extends StatelessWidget {
                       delay: const Duration(milliseconds: 120),
                       reducedMotion: reduced,
                       child: _buildPreferences(context),
+                    ),
+                    const SizedBox(height: 24),
+                    FadeSlideIn(
+                      delay: const Duration(milliseconds: 150),
+                      reducedMotion: reduced,
+                      child: _buildPremium(context),
                     ),
                     const SizedBox(height: 24),
                     FadeSlideIn(
@@ -215,6 +235,173 @@ class SettingsPage extends StatelessWidget {
     );
   }
 
+  Widget _buildPremium(BuildContext context) {
+    final theme = Theme.of(context);
+    final s = settings.strings;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        SectionHeader(title: s.t('settings.premium')),
+        const SizedBox(height: 12),
+        GlassCard(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            children: <Widget>[
+              ListTile(
+                leading: const Icon(
+                  Icons.workspace_premium_rounded,
+                  color: NovaColors.gold,
+                ),
+                title: Text(s.t('paywall.title')),
+                subtitle: Text(
+                  isPremium ? s.t('paywall.current') : s.t('premium.freeNote'),
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: onOpenPremium,
+              ),
+              const Divider(height: 1, indent: 20, endIndent: 20),
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(20, 14, 20, 6),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    s.t('premium.themes'),
+                    style: theme.textTheme.titleSmall
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(20, 4, 20, 14),
+                child: Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: <Widget>[
+                    ChoiceChip(
+                      label: const Text('NOVA'),
+                      selected: settings.premiumTheme == null,
+                      onSelected: (_) =>
+                          unawaited(settings.setPremiumTheme(null)),
+                    ),
+                    for (final palette in kPremiumThemes)
+                      ChoiceChip(
+                        avatar: Icon(
+                          isPremium ? palette.icon : Icons.lock_outline_rounded,
+                          size: 18,
+                        ),
+                        label: Text(s.t(palette.nameKey)),
+                        selected: settings.premiumTheme == palette.id.name,
+                        onSelected: (_) {
+                          if (!isPremium) {
+                            onOpenPremium?.call();
+                            return;
+                          }
+                          novaHaptic(settings);
+                          unawaited(
+                            settings.setPremiumTheme(palette.id.name),
+                          );
+                        },
+                      ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1, indent: 20, endIndent: 20),
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(20, 14, 20, 6),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    s.t('ambience.title'),
+                    style: theme.textTheme.titleSmall
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(20, 4, 20, 8),
+                child: Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: <Widget>[
+                    ChoiceChip(
+                      label: Text(s.t('ambience.off')),
+                      selected: settings.ambience == null,
+                      onSelected: (_) {
+                        unawaited(settings.setAmbience(null));
+                        unawaited(sound?.stopAmbience() ?? Future.value());
+                      },
+                    ),
+                    for (final ambience in PremiumAmbience.values)
+                      ChoiceChip(
+                        avatar: Icon(
+                          isPremium
+                              ? Icons.graphic_eq_rounded
+                              : Icons.lock_outline_rounded,
+                          size: 18,
+                        ),
+                        label: Text(s.t('ambience.${ambience.name}')),
+                        selected: settings.ambience == ambience.name,
+                        onSelected: (_) {
+                          if (!isPremium) {
+                            onOpenPremium?.call();
+                            return;
+                          }
+                          novaHaptic(settings);
+                          unawaited(settings.setAmbience(ambience.name));
+                          unawaited(
+                            sound?.playAmbience(
+                                  ambience,
+                                  volume: settings.ambienceVolume,
+                                ) ??
+                                Future.value(),
+                          );
+                        },
+                      ),
+                  ],
+                ),
+              ),
+              if (isPremium && settings.ambience != null)
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 10),
+                  child: Row(
+                    children: <Widget>[
+                      const Icon(Icons.volume_down_rounded, size: 20),
+                      Expanded(
+                        child: Slider(
+                          value: settings.ambienceVolume,
+                          semanticFormatterCallback: (v) =>
+                              '${s.t('ambience.volume')} ${(v * 100).round()}%',
+                          onChanged: (v) {
+                            unawaited(settings.setAmbienceVolume(v));
+                            unawaited(
+                              sound?.setAmbienceVolume(v) ?? Future.value(),
+                            );
+                          },
+                        ),
+                      ),
+                      const Icon(Icons.volume_up_rounded, size: 20),
+                    ],
+                  ),
+                ),
+              if (onPrivacyOptions != null) ...<Widget>[
+                const Divider(height: 1, indent: 20, endIndent: 20),
+                ListTile(
+                  leading: const Icon(
+                    Icons.privacy_tip_outlined,
+                    color: NovaColors.cyan,
+                  ),
+                  title: Text(s.t('ads.consentTitle')),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: onPrivacyOptions,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildAbout(BuildContext context) {
     final theme = Theme.of(context);
     final s = settings.strings;
@@ -235,7 +422,7 @@ class SettingsPage extends StatelessWidget {
                 title: const Text('NOVA'),
                 subtitle: Text(s.t('appTagline')),
                 trailing: Text(
-                  '${s.t('version')} 3.0.0',
+                  '${s.t('version')} 4.0.0',
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                     fontWeight: FontWeight.w600,

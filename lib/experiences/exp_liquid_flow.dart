@@ -323,65 +323,74 @@ class _LiquidFlowExperienceState extends State<LiquidFlowExperience>
       onReset: _reset,
       paused: _paused,
       onTogglePause: _togglePause,
-      child: LayoutBuilder(
-        builder: (BuildContext context, BoxConstraints constraints) {
-          final double width =
-              constraints.hasBoundedWidth ? constraints.maxWidth : 360;
-          final double height =
-              constraints.hasBoundedHeight ? constraints.maxHeight : 520;
-          final Size size = Size(width, height);
-          _ensureSize(size);
-          return SizedBox(
-            width: width,
-            height: height,
-            child: Stack(
-              fit: StackFit.expand,
-              children: <Widget>[
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onPanDown: _paused ? null : _onPanDown,
-                  onPanStart: _paused ? null : _onPanStart,
-                  onPanUpdate: _paused ? null : _onPanUpdate,
-                  onPanEnd: _paused ? null : _onPanEnd,
-                  child: CustomPaint(
-                    size: size,
-                    painter: _LiquidPainter(
-                      repaint: _repaint,
-                      particles: _particles,
-                      trail: _trail,
-                      ripples: _ripples,
-                      palette: _palette,
-                      trailSeconds: _trailSeconds,
-                      time: () => _time,
-                      dark: dark,
-                      accent: info.color,
+      // The play area is inset and clipped below the shell header and the
+      // controls live underneath it, so particles and trails can never
+      // drift over the title, description, footer or slider labels.
+      child: Column(
+        children: <Widget>[
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: LayoutBuilder(
+                builder: (BuildContext context, BoxConstraints constraints) {
+                  final double width =
+                      constraints.hasBoundedWidth ? constraints.maxWidth : 328;
+                  final double height = constraints.hasBoundedHeight
+                      ? constraints.maxHeight
+                      : 420;
+                  final Size size = Size(width, height);
+                  _ensureSize(size);
+                  return ClipRRect(
+                    borderRadius: BorderRadius.circular(28),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: <Widget>[
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onPanDown: _paused ? null : _onPanDown,
+                          onPanStart: _paused ? null : _onPanStart,
+                          onPanUpdate: _paused ? null : _onPanUpdate,
+                          onPanEnd: _paused ? null : _onPanEnd,
+                          child: CustomPaint(
+                            size: size,
+                            painter: _LiquidPainter(
+                              repaint: _repaint,
+                              particles: _particles,
+                              trail: _trail,
+                              ripples: _ripples,
+                              palette: _palette,
+                              trailSeconds: _trailSeconds,
+                              time: () => _time,
+                              dark: dark,
+                              accent: info.color,
+                            ),
+                          ),
+                        ),
+                        if (_paused)
+                          IgnorePointer(
+                            child: Center(
+                              child: _PausePill(label: strings.t('pause')),
+                            ),
+                          ),
+                      ],
                     ),
-                  ),
-                ),
-                if (_paused)
-                  IgnorePointer(
-                    child: Center(
-                      child: _PausePill(label: strings.t('pause')),
-                    ),
-                  ),
-                PositionedDirectional(
-                  start: 16,
-                  end: 16,
-                  bottom: 16,
-                  child: _ControlsPanel(
-                    speedLabel: strings.t('speed'),
-                    trailLabel: strings.t('trail'),
-                    speed: _speed,
-                    trail: _trailSeconds,
-                    onSpeedChanged: (double v) => setState(() => _speed = v),
-                    onTrailChanged: (double v) =>
-                        setState(() => _trailSeconds = v),
-                  ),
-                ),
-              ],
+                  );
+                },
+              ),
             ),
-          );
-        },
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: _ControlsPanel(
+              speedLabel: strings.t('speed'),
+              trailLabel: strings.t('trail'),
+              speed: _speed,
+              trail: _trailSeconds,
+              onSpeedChanged: (double v) => setState(() => _speed = v),
+              onTrailChanged: (double v) => setState(() => _trailSeconds = v),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -398,7 +407,7 @@ class _PausePill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
       decoration: BoxDecoration(
-        color: scheme.surface.withValues(alpha: 0.85),
+        color: scheme.surface.withValues(alpha: 0.92),
         borderRadius: BorderRadius.circular(999),
         border: Border.all(color: scheme.outlineVariant),
       ),
@@ -437,7 +446,7 @@ class _ControlsPanel extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surface.withValues(alpha: 0.82),
+        color: theme.colorScheme.surface.withValues(alpha: 0.92),
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: theme.colorScheme.outlineVariant),
       ),
