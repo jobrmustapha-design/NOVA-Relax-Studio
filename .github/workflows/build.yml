@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: build-${{ github.ref }}
@@ -69,3 +69,17 @@ jobs:
             build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish APKs to GitHub Release (test builds)
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v3.0.0-test
+          name: NOVA Relax Studio V3 Pro — test builds
+          body: |
+            Test APKs built by GitHub Actions from main.
+            app-release.apk is signed with the debug key (no production keystore in repo):
+            suitable for testing on a personal device, NOT for Google Play submission.
+          files: |
+            build/app/outputs/flutter-apk/app-debug.apk
+            build/app/outputs/flutter-apk/app-release.apk
