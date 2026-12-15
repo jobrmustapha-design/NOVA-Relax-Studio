@@ -6,7 +6,7 @@
 > l'est pas : chaque affirmation renvoie à du code, des tests ou une preuve
 > de lancement.
 >
-> - **Version concernée :** 4.0.2+6 (15 décembre 2026)
+> - **Version concernée :** 4.2.0+8 (15 décembre 2026, corrections retours Redmi)
 > - **Dépôt :** https://github.com/jobrmustapha-design/NOVA-Relax-Studio (branche `main`)
 > - **Application ID Android :** `com.elaprint.novarelax` (inchangé depuis la V3, définitif)
 > - **Porteur / décideur :** Mustapha (Elaprint)
@@ -59,8 +59,12 @@ qui presse, sans échec possible. On touche, on respire, on crée, on ralentit.
 ## 2. Les 12 expériences
 
 Catégories : **Fluidité (Flow) · Création (Create) · Jeu (Play) · Respiration (Breathe)**.
-Toutes sont accessibles gratuitement, sans paiement obligatoire, et
-fonctionnent hors ligne. Chacune possède son écran propre
+**Modèle d'accès décidé par Mustapha le 15/12/2026 à 22:47** (remplace
+l'ancienne règle « 12 expériences gratuites ») : **5 gratuites** — Breathing
+Glow, Soft Bubbles, Color Match, Liquid Flow, Ripple Touch — et **7 Premium**
+— Zen Garden, Light Canvas, Orbit, Pebble Stack, Star Drift, Slow Spin,
+Quiet Patterns — visibles avec cadenas Premium en Free. Toutes fonctionnent
+hors ligne une fois accessibles. Chacune possède son écran propre
 (`lib/experiences/exp_*.dart`), un coquillage commun (description, favori,
 réinitialisation, pause/reprise pour les animations continues, compteur de
 « moments » doux — jamais un score punitif ni un compte à rebours).
@@ -89,7 +93,9 @@ réinitialisation, pause/reprise pour les animations continues, compteur de
 - Reprise de la dernière expérience (« Continuer »).
 - Sessions courtes proposées (1 / 3 / 5 minutes), recherche, filtres par
   catégorie, favoris, grille des 12 cartes d'expériences.
-- Bannière publicitaire discrète **uniquement sur cet écran** (voir §7).
+- Bannière publicitaire ancrée en bas, **uniquement sur cet écran** (voir §7),
+  étiquetée « Publicité », avec état honnête (chargement / consentement /
+  échec + réessai) tant que la vraie pub n'est pas chargée.
 
 ### Réglages
 
@@ -132,6 +138,9 @@ l'appareil** (`shared_preferences`), sans compte ni serveur.
 ## 4. Langues
 
 - **Anglais, français, arabe**, arabe en **RTL complet** (mise en page inversée).
+- **Premier lancement : langue du téléphone** (fr → FR, ar → AR, sinon EN),
+  sans permission de localisation ; **choix EN/FR/AR visible sur le premier
+  écran d'onboarding**, persisté dès le tap et modifiable dans les réglages.
 - Source unique des textes : `lib/core/l10n.dart` ; parité des clés entre les
   trois langues vérifiée par test (`test/l10n_test.dart`).
 - Les noms des 12 expériences sont des noms propres conservés en anglais ;
@@ -160,24 +169,36 @@ l'appareil** (`shared_preferences`), sans compte ni serveur.
 
 Décision validée par Mustapha le 14/12/2026 (« Oui go a partir de v3 ») :
 intégrer le cahier des charges business V4 dans la base V3, sans régression.
-Le ZIP V4 fourni contenait l'ancienne base V2 sans SDK ; il n'a pas été repris
-tel quel (décision tracée dans [`MIGRATION_V4.md`](MIGRATION_V4.md)).
+**Modèle d'accès révisé par Mustapha le 15/12/2026 à 22:47** après ses retours
+Redmi : 5 expériences gratuites / 7 Premium. Ce changement remplace la règle
+« 12 expériences gratuites » du plan Phase 0 v2, sur sa décision explicite.
 
 ### NOVA Free (gratuit)
 
-- Les **12 expériences complètes** et les fonctions principales.
-- Bannière publicitaire discrète sur l'accueil uniquement.
+- **5 expériences gratuites** (Breathing Glow, Soft Bubbles, Color Match,
+  Liquid Flow, Ripple Touch), **pause du jour, série douce et onboarding
+  gratuits**. Le tirage de la pause du jour Free ne propose que des
+  expériences accessibles : jamais un mur Premium dans le rituel.
+- Bannière publicitaire ancrée sur l'accueil uniquement.
 - Publicité récompensée **facultative**, uniquement à l'initiative de
-  l'utilisateur, contre un vrai bonus : **Premium temporaire 24 h**.
+  l'utilisateur, contre un vrai bonus : **l'aperçu d'UNE expérience Premium
+  pour une séance** (expiration fin de séance ou 2 h, **maximum 1 par jour**).
+  Remplace l'ancien rewarded « Premium 24 h » partout.
 - **Aucun paiement obligatoire**, jamais.
 
-### NOVA Premium (payant)
+### NOVA Premium (payant, abonnement ou lifetime)
 
-- **Zéro publicité.**
+- **Les 7 expériences Premium**, **zéro publicité**.
 - 4 thèmes Premium, 4 ambiances sonores Premium, 3 programmes guidés réels
-  (enchaînements d'expériences existantes avec consignes localisées :
-  Sommeil, Respiration, Concentration — `lib/features/programs_page.dart`),
-  personnalisation avancée.
+  (Sommeil, Respiration, Concentration — `lib/features/programs_page.dart`).
+
+### Déblocage unique (préparé, non vendu)
+
+- Niveau d'entitlement préparé le 15/12/2026 : **12 expériences + zéro pub**
+  (thèmes, ambiances et programmes restent Premium).
+- **Aucun produit Play réel, aucun prix approuvé, rien dans le paywall** :
+  configurable (`ExperiencesUnlockConfig.productId`, `null` = inactif),
+  en attente de décision de Mustapha. Ne jamais vendre ce qui n'existe pas.
 - Paywall honnête : formules, prix issus du store, restauration des achats,
   messages d'erreur explicites, aucune formule vendue si le store ne la propose pas.
 
@@ -233,8 +254,18 @@ tel quel (décision tracée dans [`MIGRATION_V4.md`](MIGRATION_V4.md)).
 - **Interdictions permanentes :** jamais de publicité pendant une session/
   expérience, jamais au lancement, jamais d'interstitiel imposé, aucun clic
   artificiel ou incité, rien près des contrôles tactiles, aucune publicité
-  trompeuse. Rewarded uniquement sur action explicite, bonus réel (Premium 24 h).
-- **Premium = zéro publicité**, y compris pendant le déblocage temporaire 24 h.
+  trompeuse. Rewarded uniquement sur action explicite, bonus réel (aperçu
+  d'une expérience Premium, une séance, 1/jour, récompense seulement après
+  visionnage complet).
+- **Premium et déblocage unique = zéro publicité.** L'aperçu rewarded ne
+  supprime pas la bannière d'accueil.
+- **Cause du bug « clic pub sans réponse » (Redmi 15/12/2026), corrigée en
+  4.2.0 :** timeout de 15 s couvrant tout le flux UMP formulaire compris
+  (SDK jamais initialisé si le choix prenait plus longtemps, aucun réessai),
+  bannière à hauteur zéro au bas d'une liste défilante et masquée
+  définitivement au premier échec, bouton rewarded répondant par une erreur
+  d'achat générique quand la vidéo n'était pas préchargée. Le flux UMP
+  lui-même est inchangé : aucun contournement du consentement.
 
 ### Permissions Android (minimales, justifiées dans le manifest)
 
@@ -338,16 +369,18 @@ Historique réel, à ne jamais répéter :
 
 ---
 
-## 11. État réel au 15 décembre 2026 (4.0.2+6)
+## 11. État réel au 15 décembre 2026 (4.2.0+8, en attente du test Redmi)
 
 ### Terminé et prouvé
 
-- 12 expériences aux mécaniques distinctes, accueil complet, réglages,
+- 12 expériences aux mécaniques distinctes (5 gratuites / 7 Premium),
+  pause du jour et série douce gratuites, accueil complet, réglages,
   favoris/sessions/progression locaux, hors ligne.
 - Design bleu nuit/cyan/or, thèmes clair/sombre + 4 thèmes Premium appliqués.
 - EN/FR/AR complets avec RTL, parité des clés testée.
 - 6 effets sonores + 4 ambiances Premium originaux, haptiques réglables.
-- 3 programmes guidés réels, déblocage temporaire Premium 24 h via rewarded.
+- 3 programmes guidés réels (Premium), aperçu rewarded d'une expérience
+  Premium pour une séance (1/jour, 2 h max).
 - Billing intégré (produits, pending, expiration, restauration, erreurs),
   entitlement dérivé des achats validés, 31 tests dédiés.
 - AdMob + consentement UMP intégrés en identifiants de test, politique
@@ -357,7 +390,8 @@ Historique réel, à ne jamais répéter :
   peut plus fermer l'application.
 - Crash R8/WorkManager corrigé, lancement de l'APK release minifié prouvé
   sur émulateur en CI (accueil affiché, aucun crash, processus vivant).
-- `flutter analyze` propre, 130/130 tests verts, CI verte, dépôt GitHub à jour.
+- `flutter analyze` propre, tests verts (nombre exact dans le rapport de
+  livraison 4.2.0), CI verte, dépôt GitHub à jour.
 - Pack Google Play préparé (fiches EN/FR/AR aux limites Play, ordre des
   captures, brief feature graphic, produits à créer, unités AdMob à créer,
   brouillon de politique de confidentialité, réponses Data safety de départ).

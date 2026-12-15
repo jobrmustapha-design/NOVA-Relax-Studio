@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../business/premium_features.dart';
 import 'experience.dart';
 import 'l10n.dart';
 import 'ritual.dart';
@@ -20,7 +21,11 @@ class NovaSettings extends ChangeNotifier {
 
   /// Réglages en mémoire (repli si le stockage est indisponible ou
   /// trop lent au démarrage : l'app doit toujours s'ouvrir).
-  factory NovaSettings.inMemory() = NovaSettings._inMemory;
+  factory NovaSettings.inMemory({String? deviceLanguageCode}) {
+    final settings = NovaSettings._inMemory();
+    settings.language = resolveInitialLanguage(deviceLanguageCode);
+    return settings;
+  }
 
   final SharedPreferences? _prefs;
 
@@ -35,7 +40,13 @@ class NovaSettings extends ChangeNotifier {
   static const String _kTotalSeconds = 'nova3.totalSeconds';
   static const String _kLastExperience = 'nova3.lastExperience';
   static const String _kPremiumTheme = 'nova4.premiumTheme';
-  static const String _kPremiumUnlockExpiryMs = 'nova4.premiumUnlockExpiryMs';
+  // Aperçu rewarded (15/12/2026) : remplace l'ancien déblocage
+  // Premium 24 h (clé nova4.premiumUnlockExpiryMs abandonnée, jamais
+  // relue : un ancien octroi ne devient pas un aperçu).
+  static const String _kPreviewExperience = 'nova6.previewExperience';
+  static const String _kPreviewGrantedMs = 'nova6.previewGrantedMs';
+  static const String _kPreviewExpiryMs = 'nova6.previewExpiryMs';
+  static const String _kPreviewGrantOrdinal = 'nova6.previewGrantOrdinal';
   static const String _kAmbience = 'nova4.ambience';
   static const String _kAmbienceVolume = 'nova4.ambienceVolume';
   // Phase 0 blocs 1-3 : rituel quotidien, 100 % local, jamais transmis
@@ -73,8 +84,13 @@ class NovaSettings extends ChangeNotifier {
   /// Selected premium theme id name (only applied with premium access).
   String? premiumTheme;
 
-  /// Rewarded temporary-unlock expiry (epoch ms); not a payment proof.
-  int? premiumUnlockExpiryMs;
+  /// Aperçu rewarded actif ou expiré (une expérience Premium, fin de
+  /// séance ou 2 h) ; `null` si aucun ou séance terminée. Le quota
+  /// 1/jour survit à la fin de séance via [previewGrantOrdinal].
+  ExperiencePreview? preview;
+
+  /// Jour civil du dernier octroi d'aperçu (quota 1/jour).
+  int? previewGrantOrdinal;
 
   /// Selected premium ambience name, or null for none.
   String? ambience;
@@ -118,17 +134,25 @@ class NovaSettings extends ChangeNotifier {
 
   /// Loads persisted settings, validating every value and falling back to
   /// the safe defaults above for anything missing or corrupt.
-  static Future<NovaSettings> load() async {
+  /// [deviceLanguageCode] : langue du téléphone au premier lancement
+  /// (fr → FR, ar → AR RTL, sinon EN), sans permission de
+  /// localisation. Un choix persisté (onboarding/réglages) prime
+  /// toujours ; l'absence de choix = premier lancement.
+  static Future<NovaSettings> load({String? deviceLanguageCode}) async {
     final SharedPreferences prefs;
     try {
       prefs = await SharedPreferences.getInstance();
     } catch (_) {
-      return NovaSettings._inMemory();
+      return NovaSettings.inMemory(deviceLanguageCode: deviceLanguageCode);
     }
 
     final settings = NovaSettings(prefs);
     settings.dark = _readBool(prefs, _kDark, true);
-    settings.language = _validLanguage(_readString(prefs, _kLanguage));
+    final storedLanguage = _readString(prefs, _kLanguage);
+    settings.language =
+        storedLanguage != null && _supportedLanguages.contains(storedLanguage)
+            ? storedLanguage
+            : resolveInitialLanguage(deviceLanguageCode);
     settings.sound = _readBool(prefs, _kSound, true);
     settings.haptics = _readBool(prefs, _kHaptics, true);
     settings.reducedMotion = _readBool(prefs, _kReducedMotion, false);
@@ -141,8 +165,24 @@ class NovaSettings extends ChangeNotifier {
     settings.lastExperience =
         (last != null && _isExperienceName(last)) ? last : null;
     settings.premiumTheme = _readString(prefs, _kPremiumTheme);
-    final unlockMs = _readInt(prefs, _kPremiumUnlockExpiryMs, 0);
-    settings.premiumUnlockExpiryMs = unlockMs > 0 ? unlockMs : null;
+    final previewName = _readString(prefs, _kPreviewExperience);
+    final previewGrantedMs = _readInt(prefs, _kPreviewGrantedMs, 0);
+    final previewExpiryMs = _readInt(prefs, _kPreviewExpiryMs, 0);
+    final previewOrdinal = _readInt(prefs, _kPreviewGrantOrdinal, 0);
+    settings.previewGrantOrdinal = previewOrdinal > 0 ? previewOrdinal : null;
+    if (previewName != null &&
+        _isExperienceName(previewName) &&
+        previewGrantedMs > 0 &&
+        previewExpiryMs > previewGrantedMs &&
+        previewOrdinal > 0) {
+      settings.preview = ExperiencePreview(
+        experience:
+            ExperienceId.values.firstWhere((id) => id.name == previewName),
+        grantedAt: DateTime.fromMillisecondsSinceEpoch(previewGrantedMs),
+        expiresAt: DateTime.fromMillisecondsSinceEpoch(previewExpiryMs),
+        grantOrdinal: previewOrdinal,
+      );
+    }
     settings.ambience = _readString(prefs, _kAmbience);
     try {
       settings.ambienceVolume =
@@ -236,16 +276,37 @@ class NovaSettings extends ChangeNotifier {
     }
   }
 
-  Future<void> setPremiumUnlockExpiryMs(int? v) async {
-    premiumUnlockExpiryMs = v;
+  /// Octroie l'aperçu gagné après visionnage complet du rewarded.
+  /// Le quota 1/jour est vérifié par l'appelant via
+  /// [canGrantPreviewToday] ; ici on persiste l'octroi et son jour.
+  Future<void> grantPreview(ExperiencePreview value) async {
+    preview = value;
+    previewGrantOrdinal = value.grantOrdinal;
     notifyListeners();
-    if (v == null) {
-      try {
-        await _prefs?.remove(_kPremiumUnlockExpiryMs);
-      } catch (_) {}
-    } else {
-      await _writeInt(_kPremiumUnlockExpiryMs, v);
-    }
+    await _writeString(_kPreviewExperience, value.experience.name);
+    await _writeInt(_kPreviewGrantedMs, value.grantedAt.millisecondsSinceEpoch);
+    await _writeInt(_kPreviewExpiryMs, value.expiresAt.millisecondsSinceEpoch);
+    await _writeInt(_kPreviewGrantOrdinal, value.grantOrdinal);
+  }
+
+  /// Fin de la séance d'aperçu (ou expiration constatée) : l'accès
+  /// se referme, le quota du jour reste consommé.
+  Future<void> endPreview() async {
+    if (preview == null) return;
+    preview = null;
+    notifyListeners();
+    try {
+      await _prefs?.remove(_kPreviewExperience);
+      await _prefs?.remove(_kPreviewGrantedMs);
+      await _prefs?.remove(_kPreviewExpiryMs);
+    } catch (_) {}
+  }
+
+  /// L'aperçu encore actif à [now], ou `null` (expiré = terminé).
+  ExperiencePreview? activePreview([DateTime? now]) {
+    final current = preview;
+    if (current == null) return null;
+    return current.isActiveAt(now ?? DateTime.now()) ? current : null;
   }
 
   Future<void> setAmbience(String? v) async {
@@ -331,6 +392,9 @@ class NovaSettings extends ChangeNotifier {
     onboardingDone = true;
     dailyPick = null;
     notifyListeners();
+    // Le choix de langue du premier écran (ou la langue du téléphone
+    // si l'utilisateur n'y a pas touché) devient le choix persisté.
+    await _writeString(_kLanguage, language);
     await _writeString(_kGoal, this.goal.name);
     await _writeString(_kMoment, this.moment.name);
     await _writeInt(_kDurationMinutes, this.durationMinutes);
@@ -342,14 +406,26 @@ class NovaSettings extends ChangeNotifier {
   /// toute la journée, persistée. Appelable pendant un build : la
   /// persistance part en arrière-plan, sans notification (la valeur
   /// retournée est déjà la bonne).
-  DailyPausePick dailyPickFor(int ordinal) {
+  DailyPausePick dailyPickFor(
+    int ordinal, {
+    Set<ExperienceId>? allowedExperiences,
+  }) {
     final current = dailyPick;
-    if (current != null && current.ordinal == ordinal) return current;
+    if (current != null &&
+        current.ordinal == ordinal &&
+        (allowedExperiences == null ||
+            allowedExperiences.contains(current.experience))) {
+      return current;
+    }
+    // Un tirage persisté devenu inaccessible (passage au modèle
+    // 5/7, expiration Premium) est retiré sans consommer le
+    // remplacement gratuit : jamais un mur dans la pause du jour.
     final pick = chooseDailyPause(
       ordinal: ordinal,
       goal: goal,
       moment: moment,
       history: pauseHistory,
+      allowedExperiences: allowedExperiences,
     );
     dailyPick = pick;
     if (replacementsOrdinal != ordinal) {
@@ -368,8 +444,10 @@ class NovaSettings extends ChangeNotifier {
   Future<bool> replaceDailyPause(
     int ordinal, {
     required bool isPremiumEntitled,
+    Set<ExperienceId>? allowedExperiences,
   }) async {
-    final current = dailyPickFor(ordinal);
+    final current =
+        dailyPickFor(ordinal, allowedExperiences: allowedExperiences);
     if (!isPremiumEntitled && replacementsUsed >= 1) return false;
     replacementsUsed += 1;
     final pick = chooseDailyPause(
@@ -379,6 +457,7 @@ class NovaSettings extends ChangeNotifier {
       history: pauseHistory,
       replacementIndex: replacementsUsed,
       exclude: current.experience,
+      allowedExperiences: allowedExperiences,
     );
     // L'ambiance choisie/suggérée du jour est conservée : seul le
     // contenu de la pause change.
@@ -394,8 +473,13 @@ class NovaSettings extends ChangeNotifier {
   }
 
   /// Ambiance modifiable avant de commencer (§4.2).
-  Future<void> setDailyAmbience(int ordinal, String ambienceName) async {
-    final current = dailyPickFor(ordinal);
+  Future<void> setDailyAmbience(
+    int ordinal,
+    String ambienceName, {
+    Set<ExperienceId>? allowedExperiences,
+  }) async {
+    final current =
+        dailyPickFor(ordinal, allowedExperiences: allowedExperiences);
     dailyPick = DailyPausePick(
       ordinal: ordinal,
       experience: current.experience,
@@ -484,7 +568,8 @@ class NovaSettings extends ChangeNotifier {
     totalSeconds = 0;
     lastExperience = null;
     premiumTheme = null;
-    premiumUnlockExpiryMs = null;
+    preview = null;
+    previewGrantOrdinal = null;
     ambience = null;
     ambienceVolume = 0.6;
     goal = RitualGoal.pause;
@@ -513,7 +598,10 @@ class NovaSettings extends ChangeNotifier {
       _kTotalSeconds,
       _kLastExperience,
       _kPremiumTheme,
-      _kPremiumUnlockExpiryMs,
+      _kPreviewExperience,
+      _kPreviewGrantedMs,
+      _kPreviewExpiryMs,
+      _kPreviewGrantOrdinal,
       _kAmbience,
       _kAmbienceVolume,
       _kGoal,

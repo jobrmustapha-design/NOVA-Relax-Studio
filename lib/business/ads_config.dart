@@ -169,7 +169,7 @@ abstract final class AdPolicy {
   /// La vidéo récompensée peut-elle être proposée / affichée ?
   ///
   /// [userInitiated] doit valoir `true` uniquement après un tap explicite
-  /// de l'utilisateur sur le bouton d'offre (« Débloquer 24 h ») :
+  /// de l'utilisateur sur le bouton d'offre (« Regarder et découvrir ») :
   /// un rewarded n'est jamais déclenché automatiquement ni forcé.
   static bool canShowRewarded({
     required bool isPremium,
@@ -184,23 +184,24 @@ abstract final class AdPolicy {
   }
 }
 
-/// Récompense réelle du rewarded : déblocage temporaire d'UN thème premium
-/// pendant 24 heures. Le service publicitaire ne connaît pas les thèmes :
-/// il remet cet objet au callback `onReward`, et l'appelant persiste
-/// [unlockedUntil] (ex. SharedPreferences) pour le thème choisi.
-class ThemeUnlockReward {
-  const ThemeUnlockReward({required this.unlockedUntil});
+/// Récompense réelle du rewarded (modèle 15/12/2026) : l'aperçu
+/// d'UNE expérience Premium pour une séance, expiration à la fin de
+/// la séance ou après 2 h, maximum 1 par jour. Le service
+/// publicitaire ne connaît pas l'expérience visée : il remet cet
+/// objet au callback de récompense — appelé uniquement après
+/// visionnage complet — et l'appelant crée/persiste l'aperçu
+/// (`ExperiencePreview` dans `premium_features.dart`). Remplace
+/// l'ancien déblocage Premium 24 h.
+class PreviewReward {
+  const PreviewReward({required this.earnedAt});
 
-  /// Durée du déblocage accordé par un rewarded regardé jusqu'au bout.
-  static const Duration unlockDuration = Duration(hours: 24);
+  /// Durée maximale de l'aperçu gagné.
+  static const Duration previewDuration = Duration(hours: 2);
 
-  /// Instant (UTC de préférence) jusqu'auquel le thème reste débloqué.
-  final DateTime unlockedUntil;
+  /// Instant où la récompense a été gagnée (visionnage complet).
+  final DateTime earnedAt;
 
-  /// Crée la récompense à partir de l'instant où elle est gagnée.
-  factory ThemeUnlockReward.earnedAt(DateTime now) =>
-      ThemeUnlockReward(unlockedUntil: now.add(unlockDuration));
-
-  /// Le déblocage est-il encore actif à l'instant [now] ?
-  bool isActiveAt(DateTime now) => now.isBefore(unlockedUntil);
+  /// Échéance de l'aperçu : octroi + 2 h (la fin de séance peut
+  /// le terminer plus tôt).
+  DateTime get expiresAt => earnedAt.add(previewDuration);
 }

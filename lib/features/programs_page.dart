@@ -15,7 +15,7 @@ import '../core/widgets.dart';
 /// `onOpenExperience`, so the page itself owns no routing and no billing.
 ///
 /// Locking is equally delegated: the integrator passes `isPremium`
-/// (permanent purchase **or** an active rewarded temporary unlock — see
+/// (Premium subscription/lifetime only — see
 /// `business/premium_features.dart`) and `onLockedTap` (open the premium
 /// sheet / rewarded flow). When locked, steps cannot be opened and any
 /// tap on a program or its button routes to `onLockedTap`.
@@ -84,7 +84,7 @@ class GuidedProgram {
   ExperienceId get firstExperience => steps.first.experienceId;
 }
 
-/// All guided programs, in display order. Premium content: the twelve
+/// All guided programs, in display order. Premium content: the five free
 /// experiences themselves stay free, only these curated sequences lock.
 const List<GuidedProgram> kGuidedPrograms = <GuidedProgram>[
   GuidedProgram(
@@ -177,7 +177,9 @@ GuidedProgram guidedProgramById(GuidedProgramId id) =>
 /// Page listing the guided programs and launching their steps.
 ///
 /// The integrator supplies localisation ([strings]), the resolved
-/// premium state ([isPremium]: purchase or active temporary unlock),
+/// premium state ([isPremium]: Premium level only:
+/// neither the prepared experiences-unlock nor a rewarded preview
+/// opens programs),
 /// navigation ([onOpenExperience]) and the locked-state action
 /// ([onLockedTap], e.g. opening the premium sheet). Directionality
 /// (RTL for Arabic) is inherited from the surrounding app, as on the
@@ -196,7 +198,7 @@ class ProgramsPage extends StatelessWidget {
   final S strings;
 
   /// True when premium content is unlocked (purchase or temporary
-  /// rewarded unlock still running).
+  /// Premium level).
   final bool isPremium;
 
   /// Opens the experience of the tapped step (or of a program's first
@@ -262,7 +264,7 @@ class ProgramsPage extends StatelessWidget {
     );
   }
 
-  /// Honest locked-state banner: programs are premium, the twelve
+  /// Honest locked-state banner: programs are premium, the five free
   /// experiences themselves remain free.
   Widget _buildLockedBanner(BuildContext context) {
     final theme = Theme.of(context);

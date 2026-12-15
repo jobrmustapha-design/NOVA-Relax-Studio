@@ -24,8 +24,8 @@ const Map<String, String> _kIndicativePrices = <String, String>{
 /// Premium paywall for NOVA Relax Studio.
 ///
 /// Honest by design: the Free/Premium comparison only lists features
-/// that really exist (no ads, extra themes, premium ambiences, guided
-/// programmes, personalisation), prices come from [storePrices] when
+/// that really exist (5 free + 7 Premium experiences, daily pause,
+/// no ads, extra themes, premium ambiences, guided programmes), prices come from [storePrices] when
 /// the store provides them and are otherwise clearly labelled
 /// indicative, and restoring a purchase is always visible.
 ///
@@ -285,16 +285,19 @@ class PaywallPage extends StatelessWidget {
 
   Widget _buildComparison(BuildContext context, S strings) {
     final theme = Theme.of(context);
-    // (feature key, included in Free, included in Premium) — only real
-    // features; Free keeps the core experiences and favorites.
+    // (feature key, included in Free, included in Premium) — modèle
+    // 5 gratuites / 7 Premium du 15/12/2026, fonctions réelles
+    // uniquement. Le déblocage unique préparé n'est pas vendu ici :
+    // aucun produit, aucun prix, aucune ligne.
     const rows = <(String, bool, bool)>[
-      ('paywall.feature.experiences', true, true),
+      ('paywall.feature.freeExperiences', true, true),
+      ('paywall.feature.premiumExperiences', false, true),
+      ('paywall.feature.dailyPause', true, true),
       ('paywall.feature.favorites', true, true),
       ('paywall.feature.noAds', false, true),
       ('paywall.feature.themes', false, true),
       ('paywall.feature.ambiences', false, true),
       ('paywall.feature.guided', false, true),
-      ('paywall.feature.personalization', false, true),
     ];
 
     Widget headerCell(String label, {required bool premium}) {

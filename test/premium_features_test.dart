@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nova_relax_studio/business/entitlement.dart';
 import 'package:nova_relax_studio/business/premium_features.dart';
 import 'package:nova_relax_studio/core/experience.dart';
 import 'package:nova_relax_studio/core/l10n.dart';
@@ -8,177 +9,245 @@ import 'package:nova_relax_studio/core/premium_themes.dart';
 import 'package:nova_relax_studio/features/programs_page.dart';
 
 void main() {
-  group('TemporaryPremiumUnlock', () {
-    late DateTime now;
-    late TemporaryPremiumUnlock unlock;
-
-    setUp(() {
-      now = DateTime(2026, 12, 14, 10);
-      unlock = TemporaryPremiumUnlock(clock: () => now);
-    });
-
-    test('inactif avant tout octroi', () {
-      expect(unlock.isActive, isFalse);
-      expect(unlock.expiresAt, isNull);
-      expect(unlock.remaining, Duration.zero);
-      expect(unlock.expiresAtEpochMs, isNull);
-    });
-
-    test('octroi rewarded : actif 24 h, expiration exacte retournée', () {
-      final expiry = unlock.grantRewardedUnlock();
-      expect(expiry, now.add(const Duration(hours: 24)));
-      expect(unlock.expiresAt, expiry);
-      expect(unlock.isActive, isTrue);
-      expect(unlock.remaining, const Duration(hours: 24));
-    });
-
-    test('encore actif à 23 h 59, expiré à exactement 24 h', () {
-      unlock.grantRewardedUnlock();
-      now = now.add(const Duration(hours: 23, minutes: 59));
-      expect(unlock.isActive, isTrue);
-      expect(unlock.remaining, const Duration(minutes: 1));
-
-      now = now.add(const Duration(minutes: 1));
-      expect(unlock.isActive, isFalse);
-      expect(unlock.remaining, Duration.zero);
-    });
-
-    test('un nouvel octroi pendant la fenêtre ne raccourcit jamais', () {
-      final first = unlock.grantRewardedUnlock();
-      now = now.add(const Duration(hours: 20));
-      final second = unlock.grantRewardedUnlock();
-      // now + 24 h is later than the first expiry: it extends.
-      expect(second, now.add(const Duration(hours: 24)));
-      expect(second.isAfter(first), isTrue);
-
-      // Granting again immediately keeps the later expiry.
-      final third = unlock.grantRewardedUnlock();
-      expect(third, second);
-    });
-
-    test('octroi après expiration repart de maintenant', () {
-      unlock.grantRewardedUnlock();
-      now = now.add(const Duration(hours: 30));
-      expect(unlock.isActive, isFalse);
-      final expiry = unlock.grantRewardedUnlock();
-      expect(expiry, now.add(const Duration(hours: 24)));
-      expect(unlock.isActive, isTrue);
-    });
-
-    test('clear() désactive immédiatement', () {
-      unlock.grantRewardedUnlock();
-      unlock.clear();
-      expect(unlock.isActive, isFalse);
-      expect(unlock.expiresAt, isNull);
-    });
-
-    test('persistance : restore(expiresAtEpochMs) retrouve l’état', () {
-      unlock.grantRewardedUnlock();
-      final persisted = unlock.expiresAtEpochMs;
-      expect(persisted, isNotNull);
-
-      final restored = TemporaryPremiumUnlock(clock: () => now)
-        ..restore(persisted);
-      expect(restored.isActive, isTrue);
-      expect(restored.expiresAt, unlock.expiresAt);
-
-      now = now.add(const Duration(hours: 25));
-      expect(restored.isActive, isFalse);
-    });
-
-    test('restore(null / 0 / négatif) efface, restore(passé) est inactif', () {
-      unlock.grantRewardedUnlock();
-      unlock.restore(null);
-      expect(unlock.isActive, isFalse);
-      expect(unlock.expiresAt, isNull);
-
-      unlock.restore(0);
-      expect(unlock.expiresAt, isNull);
-      unlock.restore(-42);
-      expect(unlock.expiresAt, isNull);
-
-      final past = now.subtract(const Duration(hours: 1));
-      unlock.restore(past.millisecondsSinceEpoch);
-      expect(unlock.isActive, isFalse);
-      expect(unlock.remaining, Duration.zero);
-    });
-
-    test('durée personnalisable', () {
-      final short = TemporaryPremiumUnlock(
-        clock: () => now,
-        duration: const Duration(hours: 2),
-      );
-      final expiry = short.grantRewardedUnlock();
-      expect(expiry, now.add(const Duration(hours: 2)));
-      now = now.add(const Duration(hours: 2));
-      expect(short.isActive, isFalse);
-    });
-
-    test('fonctions pures : expiry et borne exclusive', () {
-      final granted = DateTime(2026, 1, 1, 8);
-      final expiry = temporaryUnlockExpiry(granted);
-      expect(expiry, granted.add(kTemporaryUnlockDuration));
-      expect(kTemporaryUnlockDuration, const Duration(hours: 24));
-      expect(isTemporaryUnlockActiveAt(null, granted), isFalse);
+  group('Modèle 5 gratuites / 7 Premium (décision 15/12/2026)', () {
+    test('exactement les 5 gratuites validées par Mustapha', () {
+      expect(kFreeExperiences.toSet(), <ExperienceId>{
+        ExperienceId.breathingGlow,
+        ExperienceId.softBubbles,
+        ExperienceId.colorMatch,
+        ExperienceId.liquidFlow,
+        ExperienceId.rippleTouch,
+      });
+      expect(kPremiumExperiences, hasLength(7));
       expect(
-        isTemporaryUnlockActiveAt(
-            expiry,
-            expiry.subtract(
-              const Duration(seconds: 1),
-            )),
+        <ExperienceId>{...kFreeExperiences, ...kPremiumExperiences},
+        ExperienceId.values.toSet(),
+      );
+    });
+
+    test('Free : 5 accessibles, 7 verrouillées', () {
+      for (final id in kFreeExperiences) {
+        expect(
+          isExperienceAccessible(id, tier: NovaAccessTier.free),
+          isTrue,
+          reason: id.name,
+        );
+      }
+      for (final id in kPremiumExperiences) {
+        expect(
+          isExperienceAccessible(id, tier: NovaAccessTier.free),
+          isFalse,
+          reason: id.name,
+        );
+      }
+      expect(accessibleExperiences(NovaAccessTier.free), hasLength(5));
+    });
+
+    test('Premium et déblocage unique : les 12 accessibles', () {
+      for (final tier in <NovaAccessTier>[
+        NovaAccessTier.premium,
+        NovaAccessTier.experiencesUnlock,
+      ]) {
+        for (final id in ExperienceId.values) {
+          expect(
+            isExperienceAccessible(id, tier: tier),
+            isTrue,
+            reason: '${tier.name} ${id.name}',
+          );
+        }
+        expect(accessibleExperiences(tier), hasLength(12));
+        expect(isAdsFree(tier), isTrue, reason: tier.name);
+      }
+      expect(isAdsFree(NovaAccessTier.free), isFalse);
+    });
+
+    test('thèmes/ambiances/programmes : Premium uniquement', () {
+      expect(hasPremiumFeatures(NovaAccessTier.premium), isTrue);
+      expect(hasPremiumFeatures(NovaAccessTier.experiencesUnlock), isFalse);
+      expect(hasPremiumFeatures(NovaAccessTier.free), isFalse);
+      for (final id in PremiumFeatureId.values) {
+        expect(
+          isPremiumFeatureUnlocked(id, tier: NovaAccessTier.premium),
+          isTrue,
+          reason: id.name,
+        );
+        expect(
+          isPremiumFeatureUnlocked(id, tier: NovaAccessTier.free),
+          isFalse,
+          reason: id.name,
+        );
+      }
+      // Le déblocage unique ouvre expériences + zéro pub, rien d'autre.
+      expect(
+        isPremiumFeatureUnlocked(
+          PremiumFeatureId.premiumExperiences,
+          tier: NovaAccessTier.experiencesUnlock,
+        ),
         isTrue,
       );
-      expect(isTemporaryUnlockActiveAt(expiry, expiry), isFalse);
+      expect(
+        isPremiumFeatureUnlocked(
+          PremiumFeatureId.noAds,
+          tier: NovaAccessTier.experiencesUnlock,
+        ),
+        isTrue,
+      );
+      expect(
+        isPremiumFeatureUnlocked(
+          PremiumFeatureId.premiumThemes,
+          tier: NovaAccessTier.experiencesUnlock,
+        ),
+        isFalse,
+      );
+      expect(
+        isPremiumFeatureUnlocked(
+          PremiumFeatureId.guidedPrograms,
+          tier: NovaAccessTier.experiencesUnlock,
+        ),
+        isFalse,
+      );
     });
   });
 
-  group('PremiumAccess', () {
-    test('achat seul, unlock seul, les deux, aucun', () {
+  group('Aperçu rewarded : une séance, 1/jour, 2 h max', () {
+    final now = DateTime(2026, 12, 15, 22);
+
+    test('ouvre uniquement l\'expérience visée, pas les autres', () {
+      final preview = ExperiencePreview.granted(
+        experience: ExperienceId.zenGarden,
+        now: now,
+        grantOrdinal: 20000,
+      );
       expect(
-        const PremiumAccess(isPremium: true, temporaryUnlockActive: false)
-            .hasPremiumAccess,
+        isExperienceAccessible(
+          ExperienceId.zenGarden,
+          tier: NovaAccessTier.free,
+          preview: preview,
+          now: now,
+        ),
         isTrue,
       );
       expect(
-        const PremiumAccess(isPremium: false, temporaryUnlockActive: true)
-            .hasPremiumAccess,
+        isExperienceAccessible(
+          ExperienceId.orbit,
+          tier: NovaAccessTier.free,
+          preview: preview,
+          now: now,
+        ),
+        isFalse,
+      );
+      // L\'aperçu ne donne ni thèmes ni zéro-pub.
+      expect(hasPremiumFeatures(NovaAccessTier.free), isFalse);
+      expect(isAdsFree(NovaAccessTier.free), isFalse);
+    });
+
+    test('expire à exactement 2 h, actif à 1 h 59', () {
+      final preview = ExperiencePreview.granted(
+        experience: ExperienceId.orbit,
+        now: now,
+        grantOrdinal: 20000,
+      );
+      expect(preview.expiresAt, now.add(const Duration(hours: 2)));
+      expect(
+        preview.isActiveAt(now.add(const Duration(hours: 1, minutes: 59))),
         isTrue,
       );
+      expect(preview.isActiveAt(now.add(const Duration(hours: 2))), isFalse);
       expect(
-        const PremiumAccess(isPremium: true, temporaryUnlockActive: true)
-            .hasPremiumAccess,
-        isTrue,
-      );
-      expect(
-        const PremiumAccess(isPremium: false, temporaryUnlockActive: false)
-            .hasPremiumAccess,
+        isExperienceAccessible(
+          ExperienceId.orbit,
+          tier: NovaAccessTier.free,
+          preview: preview,
+          now: now.add(const Duration(hours: 2)),
+        ),
         isFalse,
       );
     });
 
-    test('from() lit l’état vivant du déblocage temporaire', () {
-      var now = DateTime(2026, 12, 14, 10);
-      final unlock = TemporaryPremiumUnlock(clock: () => now);
+    test('quota : 1 par jour, même séance finie ou expirée', () {
       expect(
-        PremiumAccess.from(isPremium: false, unlock: unlock).hasPremiumAccess,
-        isFalse,
-      );
-      unlock.grantRewardedUnlock();
-      expect(
-        PremiumAccess.from(isPremium: false, unlock: unlock).hasPremiumAccess,
+        canGrantPreviewToday(todayOrdinal: 20000, lastGrantOrdinal: null),
         isTrue,
       );
-      now = now.add(const Duration(hours: 24));
       expect(
-        PremiumAccess.from(isPremium: false, unlock: unlock).hasPremiumAccess,
+        canGrantPreviewToday(todayOrdinal: 20000, lastGrantOrdinal: 20000),
         isFalse,
       );
+      expect(
+        canGrantPreviewToday(todayOrdinal: 20001, lastGrantOrdinal: 20000),
+        isTrue,
+      );
+      expect(kPreviewDailyQuota, 1);
+      expect(kPreviewDuration, const Duration(hours: 2));
+    });
+  });
+
+  group('Entitlement : niveaux et déblocage préparé non vendu', () {
+    ValidatedPurchase purchase(String productId) => ValidatedPurchase(
+          productId: productId,
+          verdict: const ValidationVerdict.valid(),
+          source: ValidationSource.localProvisional,
+          validatedAt: DateTime(2026, 12, 15),
+        );
+    final now = DateTime(2026, 12, 15, 22);
+
+    test('aucun achat : Free, pubs présentes', () {
+      final state = EntitlementState.derive(validated: const [], now: now);
+      expect(state.tier, NovaAccessTier.free);
+      expect(state.isPremium, isFalse);
+      expect(state.isAdsFree, isFalse);
+    });
+
+    test('abonnement et lifetime : Premium, zéro pub', () {
+      for (final id in <String>['nova_premium', 'nova_premium_lifetime']) {
+        final state = EntitlementState.derive(
+          validated: <ValidatedPurchase>[purchase(id)],
+          now: now,
+        );
+        expect(state.tier, NovaAccessTier.premium, reason: id);
+        expect(state.isAdsFree, isTrue, reason: id);
+      }
+    });
+
+    test('déblocage non configuré : aucun produit ne le fonde', () {
+      expect(ExperiencesUnlockConfig.productId, isNull);
+      expect(ExperiencesUnlockConfig.isConfigured, isFalse);
+      final state = EntitlementState.derive(
+        validated: <ValidatedPurchase>[purchase('nova_experiences_unlock')],
+        now: now,
+      );
+      expect(state.tier, NovaAccessTier.free);
+    });
+
+    test('déblocage configuré : 12 expériences + zéro pub, pas Premium', () {
+      final state = EntitlementState.derive(
+        validated: <ValidatedPurchase>[purchase('futur_produit_unlock')],
+        unlockProductId: 'futur_produit_unlock',
+        now: now,
+      );
+      expect(state.status, EntitlementStatus.experiencesUnlock);
+      expect(state.tier, NovaAccessTier.experiencesUnlock);
+      expect(state.isPremium, isFalse);
+      expect(state.isAdsFree, isTrue);
+      expect(hasPremiumFeatures(state.tier), isFalse);
+    });
+
+    test('Premium prime sur le déblocage', () {
+      final state = EntitlementState.derive(
+        validated: <ValidatedPurchase>[
+          purchase('futur_produit_unlock'),
+          purchase('nova_premium'),
+        ],
+        unlockProductId: 'futur_produit_unlock',
+        now: now,
+      );
+      expect(state.tier, NovaAccessTier.premium);
     });
   });
 
   group('Catalogue premium', () {
-    test('exactement les avantages réels : thèmes + programmes', () {
-      expect(kPremiumFeatures, hasLength(2));
+    test('exactement les avantages réels du modèle 5/7', () {
+      expect(kPremiumFeatures, hasLength(5));
       expect(
         kPremiumFeatures.map((f) => f.id).toSet(),
         PremiumFeatureId.values.toSet(),
@@ -195,44 +264,17 @@ void main() {
       for (final key in keys) {
         expect(key, startsWith('premium.'));
       }
+      // Chaque clé du catalogue est traduite dans les 3 langues.
+      for (final code in <String>['en', 'fr', 'ar']) {
+        for (final key in keys) {
+          expect(S(code).t(key), isNot(key), reason: '$code $key');
+        }
+      }
     });
 
     test('premiumFeatureById retrouve chaque entrée', () {
       for (final feature in kPremiumFeatures) {
         expect(premiumFeatureById(feature.id), same(feature));
-      }
-    });
-
-    test('fonctionnalités verrouillées sans accès, ouvertes avec', () {
-      for (final id in PremiumFeatureId.values) {
-        expect(
-          isPremiumFeatureUnlocked(id, hasPremiumAccess: false),
-          isFalse,
-        );
-        expect(isPremiumFeatureUnlocked(id, hasPremiumAccess: true), isTrue);
-      }
-    });
-  });
-
-  group('Garde Free : les 12 expériences toujours accessibles', () {
-    test('kFreeExperiences couvre les 12 expériences', () {
-      expect(kFreeExperiences, hasLength(12));
-      expect(kFreeExperiences.toSet(), ExperienceId.values.toSet());
-    });
-
-    test('chaque expérience est accessible sans premium', () {
-      for (final id in ExperienceId.values) {
-        expect(isExperienceFree(id), isTrue, reason: id.name);
-        expect(
-          isExperienceAccessible(id, hasPremiumAccess: false),
-          isTrue,
-          reason: id.name,
-        );
-        expect(
-          isExperienceAccessible(id, hasPremiumAccess: true),
-          isTrue,
-          reason: id.name,
-        );
       }
     });
   });

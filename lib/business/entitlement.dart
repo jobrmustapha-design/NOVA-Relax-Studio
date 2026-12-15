@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'premium_features.dart';
 import 'products.dart';
 
 /// Droit d'accès Premium dérivé des achats **validés**.
@@ -28,7 +29,25 @@ import 'products.dart';
 /// fournir un autre [PurchaseValidator] au `BillingService`, sans
 /// changer l'UI ni [EntitlementState].
 
-/// Statut du droit Premium de l'utilisateur.
+/// Configuration du déblocage unique « 12 expériences + zéro pub ».
+///
+/// Préparé le 15/12/2026, **non vendu** : aucun produit Play réel
+/// n'existe, aucun prix n'est approuvé, rien n'est affiché dans le
+/// paywall. Tant que [productId] vaut `null` (défaut), aucun achat
+/// ne peut fonder ce niveau. Le jour où Mustapha décide, il suffira
+/// de créer le produit one-time dans Play Console et de renseigner
+/// son identifiant ici (et de l'ajouter au catalogue interrogé) :
+/// l'entitlement, le gating et le zéro-pub suivront sans autre code.
+abstract final class ExperiencesUnlockConfig {
+  /// Identifiant Play du futur produit one-time, `null` = pas encore
+  /// décidé/créé, niveau inactif et invendable.
+  static const String? productId = null;
+
+  /// Vrai seulement quand un produit réel est configuré.
+  static bool get isConfigured => productId != null;
+}
+
+/// Statut du droit d'accès de l'utilisateur.
 enum EntitlementStatus {
   /// Aucun achat valide : accès gratuit.
   free,
@@ -38,6 +57,11 @@ enum EntitlementStatus {
 
   /// Achat à vie `nova_premium_lifetime` valide.
   premiumLifetime,
+
+  /// Déblocage unique valide (12 expériences + zéro pub, sans les
+  /// thèmes/ambiances/programmes). Inatteignable tant que
+  /// [ExperiencesUnlockConfig.productId] est `null`.
+  experiencesUnlock,
 
   /// Achat en attente de paiement (ex. paiement différé Play) ou de
   /// validation serveur : **pas encore Premium**, ne pas débloquer.
@@ -378,7 +402,8 @@ class EntitlementState {
 
   /// Dérive l'état depuis les achats validés et les achats en attente.
   ///
-  /// Priorité : lifetime actif > abonnement actif > achat en attente >
+  /// Priorité : lifetime actif > abonnement actif > déblocage unique >
+  /// achat en attente >
   /// expiré/révoqué > gratuit. [hadPremiumBefore] sert uniquement à
   /// étiqueter « expiré » plutôt que « gratuit » quand Play ne renvoie
   /// plus aucun achat alors que la session en avait un actif ; ce
@@ -387,10 +412,12 @@ class EntitlementState {
     required Iterable<ValidatedPurchase> validated,
     Set<String> pendingProductIds = const <String>{},
     bool hadPremiumBefore = false,
+    String? unlockProductId = ExperiencesUnlockConfig.productId,
     required DateTime now,
   }) {
     ValidatedPurchase? lifetime;
     ValidatedPurchase? subscription;
+    ValidatedPurchase? unlock;
     var sawEnded = false;
     for (final purchase in validated) {
       if (purchase.isActiveAt(now)) {
@@ -398,6 +425,9 @@ class EntitlementState {
           lifetime ??= purchase;
         } else if (NovaProducts.isSubscriptionProduct(purchase.productId)) {
           subscription ??= purchase;
+        } else if (unlockProductId != null &&
+            purchase.productId == unlockProductId) {
+          unlock ??= purchase;
         }
       } else if (purchase.isEndedAt(now)) {
         sawEnded = true;
@@ -415,6 +445,14 @@ class EntitlementState {
       return EntitlementState(
         status: EntitlementStatus.premiumSubscription,
         activePurchase: subscription,
+        pendingProductId: _firstPending(pendingProductIds),
+        updatedAt: now,
+      );
+    }
+    if (unlock != null) {
+      return EntitlementState(
+        status: EntitlementStatus.experiencesUnlock,
+        activePurchase: unlock,
         pendingProductId: _firstPending(pendingProductIds),
         updatedAt: now,
       );
@@ -462,6 +500,24 @@ class EntitlementState {
   bool get isPremium =>
       status == EntitlementStatus.premiumSubscription ||
       status == EntitlementStatus.premiumLifetime;
+
+  /// Niveau d'accès durable dérivé du statut (voir
+  /// `premium_features.dart`) : Premium, déblocage unique préparé,
+  /// ou gratuit. L'aperçu rewarded n'y figure pas : il est
+  /// temporaire et propre à une expérience.
+  NovaAccessTier get tier => switch (status) {
+        EntitlementStatus.premiumSubscription ||
+        EntitlementStatus.premiumLifetime =>
+          NovaAccessTier.premium,
+        EntitlementStatus.experiencesUnlock => NovaAccessTier.experiencesUnlock,
+        EntitlementStatus.free ||
+        EntitlementStatus.pending ||
+        EntitlementStatus.expiredOrRevoked =>
+          NovaAccessTier.free,
+      };
+
+  /// Zéro publicité (Premium ou déblocage unique).
+  bool get isAdsFree => tier != NovaAccessTier.free;
 
   /// Vrai si un achat est en attente de paiement ou de validation.
   bool get isPending => status == EntitlementStatus.pending;

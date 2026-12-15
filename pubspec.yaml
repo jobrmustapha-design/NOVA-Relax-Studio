@@ -1,7 +1,7 @@
 name: nova_relax_studio
-description: NOVA Relax Studio - twelve mindful interactive experiences, with NOVA Premium (subscriptions + lifetime) and respectful ads.
+description: NOVA Relax Studio - five free and seven Premium mindful experiences, daily pause, respectful ads.
 publish_to: 'none'
-version: 4.1.0+7
+version: 4.2.0+8
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -12,6 +12,11 @@ environment:
 
 dependencies:
   flutter:
+    sdk: flutter
+  # Délégués de localisation Material/Cupertino pour fr/ar : sans eux,
+  # déclarer fr/ar dans supportedLocales laisse AppBar et consorts
+  # sans MaterialLocalizations (assert en debug).
+  flutter_localizations:
     sdk: flutter
   cupertino_icons: ^1.0.9
   shared_preferences: ^2.5.6

@@ -169,23 +169,12 @@ void main() {
     });
   });
 
-  group('ThemeUnlockReward — déblocage 24 h', () {
-    test('durée de déblocage : exactement 24 heures', () {
-      expect(ThemeUnlockReward.unlockDuration, const Duration(hours: 24));
-      final earned = DateTime.utc(2026, 12, 14, 10);
-      final reward = ThemeUnlockReward.earnedAt(earned);
-      expect(reward.unlockedUntil, DateTime.utc(2026, 12, 15, 10));
-    });
-
-    test('actif avant l\'échéance, inactif à partir de l\'échéance', () {
-      final reward = ThemeUnlockReward.earnedAt(DateTime.utc(2026, 12, 14, 10));
-      expect(reward.isActiveAt(DateTime.utc(2026, 12, 14, 10)), isTrue);
-      expect(
-        reward.isActiveAt(DateTime.utc(2026, 12, 15, 9, 59, 59)),
-        isTrue,
-      );
-      expect(reward.isActiveAt(DateTime.utc(2026, 12, 15, 10)), isFalse);
-      expect(reward.isActiveAt(DateTime.utc(2026, 12, 16)), isFalse);
+  group('PreviewReward — aperçu une séance, 2 h max', () {
+    test('durée maximale : exactement 2 heures', () {
+      expect(PreviewReward.previewDuration, const Duration(hours: 2));
+      final earned = DateTime.utc(2026, 12, 15, 22);
+      final reward = PreviewReward(earnedAt: earned);
+      expect(reward.expiresAt, DateTime.utc(2026, 12, 16, 0));
     });
   });
 }

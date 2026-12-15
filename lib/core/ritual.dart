@@ -162,8 +162,22 @@ DailyPausePick chooseDailyPause({
   List<PauseHistoryEntry> history = const <PauseHistoryEntry>[],
   int replacementIndex = 0,
   ExperienceId? exclude,
+
+  /// Restriction d'accès (modèle 5 gratuites / 7 Premium du
+  /// 15/12/2026) : en Free, le tirage ne propose que des expériences
+  /// accessibles — jamais un mur Premium dans la pause du jour.
+  /// `null` = tout le catalogue de l'objectif (Premium/déblocage).
+  Set<ExperienceId>? allowedExperiences,
 }) {
-  final catalogue = kRitualCatalogue[goal]!;
+  var catalogue = kRitualCatalogue[goal]!;
+  if (allowedExperiences != null) {
+    final restricted = catalogue.where(allowedExperiences.contains).toList();
+    // Chaque objectif garde au moins une expérience gratuite ; si un
+    // catalogue futur n'en avait aucune, on retombe sur les
+    // expériences accessibles plutôt que sur un mur.
+    catalogue =
+        restricted.isNotEmpty ? restricted : allowedExperiences.toList();
+  }
   final seed = ritualSeed(
     '$ordinal|${goal.name}|${moment.name}|$replacementIndex',
   );

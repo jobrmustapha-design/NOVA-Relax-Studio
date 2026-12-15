@@ -5,6 +5,19 @@ import 'experience.dart';
 /// Experience names are English proper names, kept as-is in every
 /// language; taglines, descriptions and prompts are translated.
 /// Tone stays calm and makes no medical promise.
+/// Langue du premier lancement, déduite de la langue du téléphone
+/// (sans permission de localisation) : fr → FR, ar → AR (RTL),
+/// tout le reste → EN. Le choix fait sur le premier écran
+/// d'onboarding (ou dans les réglages) est persisté et prime ensuite.
+String resolveInitialLanguage(String? deviceLanguageCode) {
+  final code = deviceLanguageCode?.toLowerCase().split(RegExp('[-_]')).first;
+  return switch (code) {
+    'fr' => 'fr',
+    'ar' => 'ar',
+    _ => 'en',
+  };
+}
+
 class S {
   const S(this.code);
 
@@ -42,6 +55,12 @@ const Map<ExperienceId, String> _expNames = <ExperienceId, String>{
   ExperienceId.quietPatterns: 'Quiet Patterns',
 };
 
+/// Clés présentes dans chaque langue (test de parité l10n : les
+/// trois langues doivent couvrir exactement les mêmes clés).
+Map<String, Set<String>> get l10nKeysByLanguage => <String, Set<String>>{
+      for (final entry in _strings.entries) entry.key: entry.value.keys.toSet(),
+    };
+
 const Map<String, Map<String, String>> _strings = <String, Map<String, String>>{
   'en': <String, String>{
     'moreOptions': 'More options',
@@ -50,7 +69,11 @@ const Map<String, Map<String, String>> _strings = <String, Map<String, String>>{
         'Subscription renews automatically, cancel anytime on Google Play. Lifetime is a one-time payment.',
     'paywall.included': 'Included',
     'paywall.notIncluded': 'Not included',
-    'paywall.feature.experiences': 'The twelve relaxing experiences',
+    'paywall.feature.experiences':
+        'All twelve experiences (5 free + 7 Premium)',
+    'paywall.feature.freeExperiences': 'Five free experiences',
+    'paywall.feature.premiumExperiences': 'Seven Premium experiences',
+    'paywall.feature.dailyPause': 'Daily pause and gentle streak',
     'paywall.feature.favorites': 'Favorites and offline mode',
     'paywall.feature.guided': 'Guided programs',
     'paywall.feature.personalization': 'Advanced personalization',
@@ -63,7 +86,7 @@ const Map<String, Map<String, String>> _strings = <String, Map<String, String>>{
     'premium.locked': 'Part of NOVA Premium',
     'premium.unlock': 'Unlock Premium',
     'premium.freeNote':
-        'The twelve experiences stay free — Premium adds guided programs and extra themes.',
+        'Five experiences, your daily pause and your streak stay free. Premium opens the seven other experiences, themes, ambiences and programs, with no ads.',
     'premium.feature.themes.title': 'Four premium themes',
     'premium.feature.themes.desc':
         'Forest, Dusk, Deep Ocean and Powder Rose, in light and dark.',
@@ -78,10 +101,10 @@ const Map<String, Map<String, String>> _strings = <String, Map<String, String>>{
     'premium.theme.deepOcean.desc': 'Abyssal blue with a bright cyan current.',
     'premium.theme.powderRose.name': 'Powder Rose',
     'premium.theme.powderRose.desc': 'Powdered rose on dark plum.',
-    'premium.rewarded.title': 'Try Premium for 24 hours',
+    'premium.rewarded.title': 'Preview this experience',
     'premium.rewarded.desc':
-        'Watch a short video to unlock Premium for a full day.',
-    'premium.rewarded.cta': 'Watch and unlock',
+        'Watch one short rewarded video to open this Premium experience for one session (up to 2 hours). One preview per day.',
+    'premium.rewarded.cta': 'Watch and preview',
     'ambience.title': 'Premium ambiences',
     'ambience.rain': 'Soft rain',
     'ambience.forest': 'Forest',
@@ -107,7 +130,7 @@ const Map<String, Map<String, String>> _strings = <String, Map<String, String>>{
     'appTagline': 'A quiet moment, whenever you need one.',
     'homeTitle': 'Take a gentle pause',
     'homeSubtitle':
-        'Twelve soft experiences to slow down, breathe and unwind — at your own pace.',
+        'Five free experiences, seven more with Premium — to slow down, breathe and unwind at your own pace.',
     'explore': 'Explore',
     'exploreSub': 'Choose what feels right right now.',
     'all': 'All',
@@ -253,8 +276,8 @@ const Map<String, Map<String, String>> _strings = <String, Map<String, String>>{
     'exp.quietPatterns.prompt': 'Tap a tile and see what appears.',
     'paywall.title': 'NOVA Premium',
     'paywall.subtitle':
-        'Unlock every theme, ambience and guided program, with no ads — and keep your calm uninterrupted.',
-    'paywall.free': 'Continue for free',
+        'Unlock the seven Premium experiences, every theme, ambience and guided program, with no ads — and keep your calm uninterrupted.',
+    'paywall.free': 'Free',
     'paywall.premium': 'Premium',
     'paywall.monthly': 'Monthly',
     'paywall.annual': 'Annual',
@@ -298,7 +321,7 @@ const Map<String, Map<String, String>> _strings = <String, Map<String, String>>{
     'premium.programs': 'Premium programs',
     'ads.rewardTitle': 'Watch an ad, unlock a moment of calm',
     'ads.rewardDesc':
-        'Watch a short rewarded ad to temporarily unlock this content. No purchase needed.',
+        'Watch a short rewarded ad to preview this Premium experience for one session. No purchase needed.',
     'ads.consentTitle': 'Your ad choices',
     'billing.error':
         'Something went wrong with the purchase. Please try again.',
@@ -368,12 +391,41 @@ const Map<String, Map<String, String>> _strings = <String, Map<String, String>>{
     'settings.ritualLocalNote':
         'Stored on this device only, never transmitted. Reinstalling the app or clearing its data resets your streak.',
     'settings.manage': 'Manage subscription',
+    'premium.badge': 'Premium',
+    'premium.freeBadge': 'Free',
+    'premium.previewBadge': 'Preview',
+    'premium.lockedExperience':
+        'This experience is part of NOVA Premium. Your five free experiences, daily pause and streak stay free.',
+    'premium.feature.experiences.title': 'Seven Premium experiences',
+    'premium.feature.experiences.desc':
+        'Zen Garden, Light Canvas, Orbit, Pebble Stack, Star Drift, Slow Spin and Quiet Patterns.',
+    'premium.feature.ambiences.title': 'Premium ambiences',
+    'premium.feature.ambiences.desc':
+        'Soft rain, forest, waves and night, under every session.',
+    'premium.feature.noAds.title': 'No ads',
+    'premium.feature.noAds.desc': 'No banner, ever, anywhere in the app.',
+    'preview.usedToday':
+        'Preview already used today. A new one will be available tomorrow.',
+    'preview.active':
+        'Preview active for this session. It ends when you leave the experience, or after 2 hours.',
+    'ads.label': 'Ad',
+    'ads.loading': 'Loading ad…',
+    'ads.failed': 'Ad unavailable right now.',
+    'ads.retry': 'Retry',
+    'ads.consentNeeded': 'Ads need your consent choice first.',
+    'ads.consentButton': 'Choose',
+    'ads.rewardedLoading': 'Loading the video…',
+    'ads.rewardedFailed':
+        'The video could not load. Check your connection and try again — nothing was unlocked, nothing was charged.',
+    'ads.rewardedNotFinished':
+        'The video was not watched to the end, so the preview was not unlocked.',
+    'onboarding.languageTitle': 'Your language',
   },
   'fr': <String, String>{
     'appTagline': 'Un moment de calme, quand vous en avez besoin.',
     'homeTitle': 'Faites une pause douce',
     'homeSubtitle':
-        'Douze expériences douces pour ralentir, respirer et vous détendre, à votre rythme.',
+        'Cinq expériences gratuites, sept de plus avec Premium — pour ralentir, respirer et vous détendre à votre rythme.',
     'explore': 'Explorer',
     'exploreSub': 'Choisissez ce qui vous convient en ce moment.',
     'all': 'Tout',
@@ -529,8 +581,8 @@ const Map<String, Map<String, String>> _strings = <String, Map<String, String>>{
     'exp.quietPatterns.prompt': 'Touchez une tuile et voyez ce qui apparaît.',
     'paywall.title': 'NOVA Premium',
     'paywall.subtitle':
-        'Débloquez tous les thèmes, toutes les ambiances et tous les programmes guidés, sans publicité — et gardez votre calme sans interruption.',
-    'paywall.free': 'Continuer gratuitement',
+        'Débloquez les sept expériences Premium, tous les thèmes, toutes les ambiances et tous les programmes guidés, sans publicité — et gardez votre calme sans interruption.',
+    'paywall.free': 'Gratuit',
     'paywall.premium': 'Premium',
     'paywall.monthly': 'Mensuel',
     'paywall.annual': 'Annuel',
@@ -574,7 +626,7 @@ const Map<String, Map<String, String>> _strings = <String, Map<String, String>>{
     'premium.programs': 'Programmes premium',
     'ads.rewardTitle': 'Regardez une publicité, débloquez un moment de calme',
     'ads.rewardDesc':
-        'Regardez une courte publicité récompensée pour débloquer temporairement ce contenu. Aucun achat nécessaire.',
+        'Regardez une courte publicité récompensée pour découvrir cette expérience Premium le temps d’une séance. Aucun achat nécessaire.',
     'ads.consentTitle': 'Vos choix publicitaires',
     'billing.error':
         'Une erreur est survenue pendant l’achat. Veuillez réessayer.',
@@ -652,12 +704,109 @@ const Map<String, Map<String, String>> _strings = <String, Map<String, String>>{
     'settings.ritualLocalNote':
         'Stocké sur cet appareil uniquement, jamais transmis. Réinstaller l’application ou effacer ses données réinitialise votre série.',
     'settings.manage': 'Gérer l’abonnement',
+    'moreOptions': 'Plus d’options',
+    'paywall.cta': 'Passer à Premium',
+    'paywall.autoRenew':
+        'L’abonnement se renouvelle automatiquement, annulable à tout moment sur Google Play. L’offre à vie est un paiement unique.',
+    'paywall.included': 'Inclus',
+    'paywall.notIncluded': 'Non inclus',
+    'paywall.feature.experiences':
+        'Les douze expériences (5 gratuites + 7 Premium)',
+    'paywall.feature.freeExperiences': 'Cinq expériences gratuites',
+    'paywall.feature.premiumExperiences': 'Sept expériences Premium',
+    'paywall.feature.dailyPause': 'Pause du jour et série douce',
+    'paywall.feature.favorites': 'Favoris et mode hors ligne',
+    'paywall.feature.guided': 'Programmes guidés',
+    'paywall.feature.personalization': 'Personnalisation avancée',
+    'program.title': 'Programmes guidés',
+    'program.subtitle':
+        'Des séquences choisies qui enchaînent les expériences, étape par étape.',
+    'program.steps': 'étapes',
+    'program.breathing.title': 'Respiration',
+    'program.breathing.desc':
+        'Ralentissez la respiration, puis gardez-la lente.',
+    'premium.locked': 'Inclus dans NOVA Premium',
+    'premium.unlock': 'Débloquer Premium',
+    'premium.freeNote':
+        'Cinq expériences, votre pause du jour et votre série restent gratuites. Premium ouvre les sept autres expériences, les thèmes, les ambiances et les programmes, sans publicité.',
+    'premium.feature.themes.title': 'Quatre thèmes Premium',
+    'premium.feature.themes.desc':
+        'Forêt, Crépuscule, Océan profond et Rose poudrée, en clair et en sombre.',
+    'premium.feature.programs.title': 'Programmes guidés',
+    'premium.feature.programs.desc':
+        'Des séquences Sommeil, Respiration et Concentration qui enchaînent les expériences pour vous.',
+    'premium.theme.forest.name': 'Forêt',
+    'premium.theme.forest.desc': 'Nuit vert profond, lueur menthe.',
+    'premium.theme.dusk.name': 'Crépuscule',
+    'premium.theme.dusk.desc':
+        'Crépuscule prune réchauffé par une lumière corail.',
+    'premium.theme.deepOcean.name': 'Océan profond',
+    'premium.theme.deepOcean.desc': 'Bleu abyssal, courant cyan lumineux.',
+    'premium.theme.powderRose.name': 'Rose poudrée',
+    'premium.theme.powderRose.desc': 'Rose poudrée sur prune sombre.',
+    'premium.rewarded.title': 'Découvrir cette expérience',
+    'premium.rewarded.desc':
+        'Regardez une courte vidéo récompensée pour ouvrir cette expérience Premium le temps d’une séance (2 h maximum). Un aperçu par jour.',
+    'premium.rewarded.cta': 'Regarder et découvrir',
+    'program.sleep.step1.guide':
+        'Respirez avec la lueur, plus lentement à chaque fois.',
+    'program.sleep.step2.guide':
+        'Laissez les couleurs dériver sans les guider.',
+    'program.sleep.step3.guide':
+        'Libérez quelques étoiles, puis regardez simplement.',
+    'program.sleep.step4.guide':
+        'Une dernière ondulation, regardée jusqu’au calme.',
+    'program.breathing.step1.guide':
+        'Suivez la lueur : inspirez quand elle grandit, expirez quand elle s’adoucit.',
+    'program.breathing.step2.guide':
+        'Touchez l’eau une fois à chaque expiration.',
+    'program.breathing.step3.guide':
+        'Laissez les petits mondes tourner au rythme de votre respiration.',
+    'program.breathing.step4.guide':
+        'Revenez à la lueur pour les dernières respirations lentes.',
+    'program.focus.step1.guide': 'Complétez le motif, tuile par tuile.',
+    'program.focus.step2.guide':
+        'Trouvez chaque paire avant de passer à la suivante.',
+    'program.focus.step3.guide':
+        'Posez chaque galet avec toute votre attention.',
+    'program.focus.step4.guide': 'Tracez une ligne lente pour clore la séance.',
+    'premium.badge': 'Premium',
+    'premium.freeBadge': 'Gratuit',
+    'premium.previewBadge': 'Aperçu',
+    'premium.lockedExperience':
+        'Cette expérience fait partie de NOVA Premium. Vos cinq expériences gratuites, votre pause du jour et votre série restent gratuites.',
+    'premium.feature.experiences.title': 'Sept expériences Premium',
+    'premium.feature.experiences.desc':
+        'Zen Garden, Light Canvas, Orbit, Pebble Stack, Star Drift, Slow Spin et Quiet Patterns.',
+    'premium.feature.ambiences.title': 'Ambiances Premium',
+    'premium.feature.ambiences.desc':
+        'Pluie douce, forêt, vagues et nuit, sous chaque séance.',
+    'premium.feature.noAds.title': 'Sans publicité',
+    'premium.feature.noAds.desc':
+        'Aucune bannière, jamais, nulle part dans l’application.',
+    'preview.usedToday':
+        'Aperçu déjà utilisé aujourd’hui. Un nouveau sera disponible demain.',
+    'preview.active':
+        'Aperçu actif pour cette séance. Il se termine quand vous quittez l’expérience, ou après 2 h.',
+    'ads.label': 'Publicité',
+    'ads.loading': 'Chargement de la publicité…',
+    'ads.failed': 'Publicité indisponible pour le moment.',
+    'ads.retry': 'Réessayer',
+    'ads.consentNeeded':
+        'La publicité demande d’abord votre consentement.',
+    'ads.consentButton': 'Choisir',
+    'ads.rewardedLoading': 'Chargement de la vidéo…',
+    'ads.rewardedFailed':
+        'La vidéo n’a pas pu se charger. Vérifiez votre connexion et réessayez — rien n’a été débloqué, rien n’a été facturé.',
+    'ads.rewardedNotFinished':
+        'La vidéo n’a pas été regardée jusqu’au bout, l’aperçu n’a donc pas été débloqué.',
+    'onboarding.languageTitle': 'Votre langue',
   },
   'ar': <String, String>{
     'appTagline': 'لحظة هدوء، متى احتجت إليها.',
     'homeTitle': 'استراحة هادئة لك',
     'homeSubtitle':
-        'اثنتا عشرة تجربة لطيفة للتمهّل والتنفّس والاسترخاء، على إيقاعك الخاص.',
+        'خمس تجارب مجانية، وسبع أخرى مع بريميوم — للتمهّل والتنفّس والاسترخاء على إيقاعك الخاص.',
     'explore': 'استكشف',
     'exploreSub': 'اختر ما يناسبك الآن.',
     'all': 'الكل',
@@ -796,8 +945,8 @@ const Map<String, Map<String, String>> _strings = <String, Map<String, String>>{
     'exp.quietPatterns.prompt': 'المس بلاطة وانظر ما الذي يظهر.',
     'paywall.title': 'NOVA Premium',
     'paywall.subtitle':
-        'افتح جميع السمات والأجواء والبرامج الموجَّهة، دون إعلانات — وحافظ على هدوئك دون انقطاع.',
-    'paywall.free': 'المتابعة مجانًا',
+        'افتح تجارب بريميوم السبع وجميع السمات والأجواء والبرامج الموجَّهة، دون إعلانات — وحافظ على هدوئك دون انقطاع.',
+    'paywall.free': 'مجاني',
     'paywall.premium': 'بريميوم',
     'paywall.monthly': 'شهري',
     'paywall.annual': 'سنوي',
@@ -838,7 +987,7 @@ const Map<String, Map<String, String>> _strings = <String, Map<String, String>>{
     'premium.programs': 'برامج بريميوم',
     'ads.rewardTitle': 'شاهد إعلانًا وافتح لحظة من الهدوء',
     'ads.rewardDesc':
-        'شاهد إعلانًا قصيرًا بمكافأة لفتح هذا المحتوى مؤقتًا. لا حاجة إلى الشراء.',
+        'شاهد إعلانًا قصيرًا بمكافأة لتجربة هذه التجربة من بريميوم لجلسة واحدة. لا حاجة إلى الشراء.',
     'ads.consentTitle': 'خيارات الإعلانات الخاصة بك',
     'billing.error': 'حدث خطأ أثناء الشراء. يرجى المحاولة مرة أخرى.',
     'billing.pending': 'الشراء قيد الانتظار — سيتم تأكيده بعد اكتمال الدفع.',
@@ -910,5 +1059,90 @@ const Map<String, Map<String, String>> _strings = <String, Map<String, String>>{
     'settings.ritualLocalNote':
         'يُحفظ على هذا الجهاز فقط ولا يُرسل أبدًا. إعادة تثبيت التطبيق أو مسح بياناته يعيد سلسلتك إلى البداية.',
     'settings.manage': 'إدارة الاشتراك',
+    'moreOptions': 'خيارات إضافية',
+    'paywall.cta': 'الترقية إلى بريميوم',
+    'paywall.autoRenew':
+        'يتجدّد الاشتراك تلقائيًا ويمكن إلغاؤه في أي وقت من Google Play. خطة مدى الحياة دفعة واحدة.',
+    'paywall.included': 'مشمول',
+    'paywall.notIncluded': 'غير مشمول',
+    'paywall.feature.experiences':
+        'التجارب الاثنتا عشرة (5 مجانية + 7 بريميوم)',
+    'paywall.feature.freeExperiences': 'خمس تجارب مجانية',
+    'paywall.feature.premiumExperiences': 'سبع تجارب بريميوم',
+    'paywall.feature.dailyPause': 'استراحة اليوم والسلسلة اللطيفة',
+    'paywall.feature.favorites': 'المفضلة ووضع عدم الاتصال',
+    'paywall.feature.guided': 'البرامج الموجَّهة',
+    'paywall.feature.personalization': 'تخصيص متقدّم',
+    'program.title': 'البرامج الموجَّهة',
+    'program.subtitle': 'تسلسلات مختارة تربط التجارب خطوة بخطوة.',
+    'program.steps': 'خطوات',
+    'program.breathing.title': 'التنفس',
+    'program.breathing.desc': 'أبطئ تنفّسك، ثم حافظ على بطئه.',
+    'premium.locked': 'جزء من NOVA Premium',
+    'premium.unlock': 'فتح بريميوم',
+    'premium.freeNote':
+        'خمس تجارب واستراحة اليوم وسلسلتك تبقى مجانية. بريميوم يفتح التجارب السبع الأخرى والسمات والأجواء والبرامج، دون إعلانات.',
+    'premium.feature.themes.title': 'أربع سمات بريميوم',
+    'premium.feature.themes.desc':
+        'الغابة، الغسق، المحيط العميق والوردي البودري، في الوضعين الفاتح والداكن.',
+    'premium.feature.programs.title': 'البرامج الموجَّهة',
+    'premium.feature.programs.desc':
+        'تسلسلات النوم والتنفس والتركيز التي تربط التجارب من أجلك.',
+    'premium.theme.forest.name': 'الغابة',
+    'premium.theme.forest.desc': 'ليل أخضر عميق بتوهّج نعناعي.',
+    'premium.theme.dusk.name': 'الغسق',
+    'premium.theme.dusk.desc': 'غسق برقوقي يدفئه ضوء مرجاني.',
+    'premium.theme.deepOcean.name': 'المحيط العميق',
+    'premium.theme.deepOcean.desc': 'أزرق سحيق مع تيار سماوي ساطع.',
+    'premium.theme.powderRose.name': 'الوردي البودري',
+    'premium.theme.powderRose.desc': 'وردي بودري على برقوقي داكن.',
+    'premium.rewarded.title': 'تجربة هذه التجربة',
+    'premium.rewarded.desc':
+        'شاهد فيديو قصيرًا واحدًا بمكافأة لفتح تجربة بريميوم هذه لجلسة واحدة (حتى ساعتين). معاينة واحدة في اليوم.',
+    'premium.rewarded.cta': 'المشاهدة والتجربة',
+    'program.sleep.step1.guide': 'تنفّس مع التوهّج، أبطأ في كل مرة.',
+    'program.sleep.step2.guide': 'دع الألوان تنساب دون توجيهها.',
+    'program.sleep.step3.guide': 'أطلق بعض النجوم، ثم اكتفِ بالمشاهدة.',
+    'program.sleep.step4.guide': 'تموّج أخير، تشاهده حتى السكون.',
+    'program.breathing.step1.guide':
+        'اتبع التوهّج: شهيق وهو يكبر، وزفير وهو يهدأ.',
+    'program.breathing.step2.guide': 'المس الماء مرة مع كل زفير.',
+    'program.breathing.step3.guide':
+        'دع العوالم الصغيرة تدور على إيقاع تنفّسك.',
+    'program.breathing.step4.guide': 'عد إلى التوهّج للأنفاس البطيئة الأخيرة.',
+    'program.focus.step1.guide': 'أكمل النمط، بلاطة بعد بلاطة.',
+    'program.focus.step2.guide': 'اعثر على كل زوج قبل الانتقال إلى التالي.',
+    'program.focus.step3.guide': 'ضع كل حصاة بانتباه كامل.',
+    'program.focus.step4.guide': 'ارسم خطًا بطيئًا واحدًا لإنهاء الجلسة.',
+    'premium.badge': 'بريميوم',
+    'premium.freeBadge': 'مجاني',
+    'premium.previewBadge': 'معاينة',
+    'premium.lockedExperience':
+        'هذه التجربة جزء من NOVA Premium. تجاربك المجانية الخمس واستراحة اليوم وسلسلتك تبقى مجانية.',
+    'premium.feature.experiences.title': 'سبع تجارب بريميوم',
+    'premium.feature.experiences.desc':
+        'Zen Garden وLight Canvas وOrbit وPebble Stack وStar Drift وSlow Spin وQuiet Patterns.',
+    'premium.feature.ambiences.title': 'أجواء بريميوم',
+    'premium.feature.ambiences.desc':
+        'مطر ناعم وغابة وأمواج وليل، تحت كل جلسة.',
+    'premium.feature.noAds.title': 'بدون إعلانات',
+    'premium.feature.noAds.desc':
+        'لا لافتات إعلانية أبدًا، في أي مكان بالتطبيق.',
+    'preview.usedToday':
+        'استُخدمت المعاينة اليوم بالفعل. ستتوفر معاينة جديدة غدًا.',
+    'preview.active':
+        'المعاينة نشطة لهذه الجلسة. تنتهي عند مغادرة التجربة، أو بعد ساعتين.',
+    'ads.label': 'إعلان',
+    'ads.loading': 'جارٍ تحميل الإعلان…',
+    'ads.failed': 'الإعلان غير متاح حاليًا.',
+    'ads.retry': 'إعادة المحاولة',
+    'ads.consentNeeded': 'تحتاج الإعلانات أولًا إلى موافقتك.',
+    'ads.consentButton': 'اختيار',
+    'ads.rewardedLoading': 'جارٍ تحميل الفيديو…',
+    'ads.rewardedFailed':
+        'تعذّر تحميل الفيديو. تحقّق من اتصالك وحاول مجددًا — لم يُفتح شيء ولم يُخصم شيء.',
+    'ads.rewardedNotFinished':
+        'لم يُشاهد الفيديو حتى النهاية، لذا لم تُفتح المعاينة.',
+    'onboarding.languageTitle': 'لغتك',
   },
 };

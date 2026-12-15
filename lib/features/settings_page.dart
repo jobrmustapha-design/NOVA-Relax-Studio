@@ -28,7 +28,7 @@ class SettingsPage extends StatelessWidget {
   final NovaSettings settings;
   final NovaSound? sound;
 
-  /// Premium access (validated purchase or active rewarded unlock).
+  /// Premium level (themes and ambiences); unlock and preview do not open them.
   final bool isPremium;
   final VoidCallback? onOpenPremium;
   final VoidCallback? onPrivacyOptions;

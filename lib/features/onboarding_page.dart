@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../business/premium_features.dart';
 import '../core/experience.dart';
 import '../core/nova_theme.dart';
 import '../core/ritual.dart';
@@ -288,6 +291,43 @@ class _OnboardingPageState extends State<OnboardingPage> {
       RitualGoal.pause: Icons.self_improvement_rounded,
     };
     return <Widget>[
+      // Premier écran : choix de langue visible EN/FR/AR, pré-sélectionné
+      // sur la langue du téléphone, persisté dès le tap. Changer de
+      // langue retraduit tout l'onboarding immédiatement (RTL compris).
+      Text(
+        s.t('onboarding.languageTitle'),
+        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
+      ),
+      const SizedBox(height: 10),
+      Row(
+        children: <Widget>[
+          for (final (code, label) in const <(String, String)>[
+            ('en', 'English'),
+            ('fr', 'Français'),
+            ('ar', 'العربية'),
+          ]) ...<Widget>[
+            if (code != 'en') const SizedBox(width: 8),
+            Expanded(
+              child: ChoiceChip(
+                showCheckmark: false,
+                label: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(label, maxLines: 1, softWrap: false),
+                  ),
+                ),
+                selected: widget.settings.language == code,
+                onSelected: (_) {
+                  unawaited(widget.settings.setLanguage(code));
+                },
+              ),
+            ),
+          ],
+        ],
+      ),
+      const SizedBox(height: 24),
       _title(
         context,
         s.t('onboarding.welcomeTitle'),
@@ -373,6 +413,8 @@ class _OnboardingPageState extends State<OnboardingPage> {
       goal: _goal,
       moment: _moment,
       history: widget.settings.pauseHistory,
+      // Onboarding gratuit : première pause parmi les 5 gratuites.
+      allowedExperiences: kFreeExperiences.toSet(),
     );
     final info = experienceById(pick.experience);
     return <Widget>[

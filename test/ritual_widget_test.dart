@@ -32,6 +32,22 @@ Widget _app(NovaSettings settings, Widget home) {
   );
 }
 
+/// Fait défiler la liste jusqu'à ce que [finder] soit construit et
+/// visible (scrollUntilVisible échoue quand plusieurs Scrollable
+/// coexistent, ex. les ChoiceChip de langue).
+Future<void> _scrollTo(WidgetTester tester, Finder finder) async {
+  for (var i = 0; i < 30; i++) {
+    if (finder.evaluate().isNotEmpty) {
+      await tester.ensureVisible(finder.first);
+      await tester.pump();
+      return;
+    }
+    await tester.drag(find.byType(ListView).first, const Offset(0, -300));
+    await tester.pump();
+  }
+  throw StateError('Élément introuvable après défilement: $finder');
+}
+
 void _useSize(WidgetTester tester, Size size) {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -189,28 +205,32 @@ void main() {
         ),
       );
       await tester.pump();
+      // Premier écran : choix de langue visible, FR pré-sélectionné.
+      expect(find.text('Votre langue'), findsOneWidget);
+      expect(find.text('English'), findsOneWidget);
+      expect(find.text('Français'), findsOneWidget);
+      expect(find.text('العربية'), findsOneWidget);
+      await _scrollTo(tester, find.textContaining('pause quotidienne'));
       expect(find.textContaining('pause quotidienne'), findsWidgets);
+      await _scrollTo(tester, find.text('Mieux dormir'));
       await tester.tap(find.text('Mieux dormir'));
       await tester.pump();
-      await tester.scrollUntilVisible(find.text('Continuer'), 200);
+      await _scrollTo(tester, find.text('Continuer'));
       await tester.tap(find.text('Continuer'));
       await tester.pump();
-      await tester.scrollUntilVisible(find.text('Le soir'), 200);
+      await _scrollTo(tester, find.text('Le soir'));
       await tester.tap(find.text('Le soir'));
       await tester.pump();
-      await tester.scrollUntilVisible(find.text('Continuer'), 200);
+      await _scrollTo(tester, find.text('Continuer'));
       await tester.tap(find.text('Continuer'));
       await tester.pump();
-      await tester.scrollUntilVisible(find.text('5 minutes'), 200);
+      await _scrollTo(tester, find.text('5 minutes'));
       await tester.tap(find.text('5 minutes'));
       await tester.pump();
-      await tester.scrollUntilVisible(find.text('Continuer'), 200);
+      await _scrollTo(tester, find.text('Continuer'));
       await tester.tap(find.text('Continuer'));
       await tester.pump();
-      await tester.scrollUntilVisible(
-        find.text('Commencer ma première pause'),
-        200,
-      );
+      await _scrollTo(tester, find.text('Commencer ma première pause'));
       await tester.tap(find.text('Commencer ma première pause'));
       await tester.pump();
       expect(_captured.goal, RitualGoal.sleep);

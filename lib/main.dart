@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'business/ad_banner.dart';
 import 'business/ads_service.dart';
@@ -63,12 +64,16 @@ Future<void> main() async {
     () async {
       WidgetsFlutterBinding.ensureInitialized();
       NovaSettings settings;
+      // Langue du téléphone au premier lancement (fr/ar/en), sans
+      // permission de localisation ; un choix persisté prime.
+      final deviceLanguage = PlatformDispatcher.instance.locale.languageCode;
       try {
-        settings =
-            await NovaSettings.load().timeout(const Duration(seconds: 5));
+        settings = await NovaSettings.load(
+          deviceLanguageCode: deviceLanguage,
+        ).timeout(const Duration(seconds: 5));
       } on Object catch (error) {
         debugPrint('NOVA: réglages en mémoire ($error).');
-        settings = NovaSettings.inMemory();
+        settings = NovaSettings.inMemory(deviceLanguageCode: deviceLanguage);
       }
       final sound = NovaSound()..enabled = settings.sound;
       final billing = BillingService(gateway: InAppPurchaseBillingGateway());
@@ -111,24 +116,27 @@ class NovaApp extends StatefulWidget {
 }
 
 class _NovaAppState extends State<NovaApp> {
-  final TemporaryPremiumUnlock _unlock = TemporaryPremiumUnlock();
   StreamSubscription<BillingEvent>? _billingEvents;
 
   NovaSettings get settings => widget.settings;
   NovaSound get sound => widget.sound;
   BillingService get billing => widget.billing;
 
-  /// Premium access = validated purchase OR active rewarded unlock.
-  /// The unlock is a trial, never presented as a payment.
-  bool get _hasPremiumAccess => PremiumAccess.from(
-        isPremium: billing.entitlement.isPremium,
-        unlock: _unlock,
-      ).hasPremiumAccess;
+  /// Niveau durable validé (Free / déblocage préparé / Premium).
+  NovaAccessTier get _tier => billing.entitlement.tier;
+
+  /// Thèmes, ambiances, programmes : Premium uniquement.
+  bool get _hasPremiumAccess => hasPremiumFeatures(_tier);
+
+  /// Zéro pub dès le déblocage unique ou Premium.
+  bool get _adsFree => isAdsFree(_tier);
+
+  /// Aperçu rewarded encore actif (une expérience, une séance).
+  ExperiencePreview? get _preview => settings.activePreview();
 
   @override
   void initState() {
     super.initState();
-    _unlock.restore(settings.premiumUnlockExpiryMs);
     _billingEvents = billing.events.listen(_onBillingEvent);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // Store + consent start after the first frame: never at launch
@@ -137,12 +145,11 @@ class _NovaAppState extends State<NovaApp> {
       // (APK hors store), l'app reste en mode gratuit au lieu de
       // crasher au lancement.
       unawaited(billing.safeInitialize());
+      // Aucun timeout global : le formulaire UMP prend le temps du
+      // choix de l'utilisateur (cause du bug pub du 15/12/2026).
       unawaited(
-        AdsService.instance
-            .initialize()
-            .timeout(const Duration(seconds: 30))
-            .then((_) {
-          if (!_hasPremiumAccess) {
+        AdsService.instance.initialize().then((_) {
+          if (!_adsFree) {
             AdsService.instance.preloadRewarded(isPremium: false);
           }
         }).catchError((Object error) {
@@ -169,7 +176,7 @@ class _NovaAppState extends State<NovaApp> {
     };
     if (message == null) return;
     _messengerKey.currentState?.showSnackBar(SnackBar(content: Text(message)));
-    if (billing.entitlement.isPremium) {
+    if (_adsFree) {
       AdsService.instance.disposeRewarded();
     }
     if (mounted) setState(() {});
@@ -182,6 +189,8 @@ class _NovaAppState extends State<NovaApp> {
       builder: (context, _) {
         sound.enabled = settings.sound;
         final hasAccess = _hasPremiumAccess;
+        final tier = _tier;
+        final preview = _preview;
         final paletteId =
             hasAccess ? premiumThemeIdFromName(settings.premiumTheme) : null;
         final palette = paletteId == null ? null : premiumThemeById(paletteId);
@@ -194,6 +203,19 @@ class _NovaAppState extends State<NovaApp> {
           darkTheme: palette?.darkTheme ?? NovaTheme.dark(),
           themeMode: settings.dark ? ThemeMode.dark : ThemeMode.light,
           locale: Locale(settings.language),
+          // Sans cette liste, Flutter résout fr/ar vers en_US et les
+          // écrans lisant Localizations.localeOf (paywall, bannière)
+          // resteraient en anglais.
+          supportedLocales: const <Locale>[
+            Locale('en'),
+            Locale('fr'),
+            Locale('ar'),
+          ],
+          localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+            GlobalMaterialLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+          ],
           builder: (context, child) {
             return Directionality(
               textDirection: settings.strings.isRtl
@@ -210,6 +232,9 @@ class _NovaAppState extends State<NovaApp> {
                   settings: settings,
                   sound: sound,
                   onOpen: _open,
+                  onLockedExperience: _openLockedExperience,
+                  tier: tier,
+                  preview: preview,
                   isPremium: hasAccess,
                   isPremiumEntitled: billing.entitlement.isPremium,
                   onStartDailyPause: (pick) => _startDailyPause(pick),
@@ -217,7 +242,7 @@ class _NovaAppState extends State<NovaApp> {
                   onOpenPrograms: _openPrograms,
                   onPrivacyOptions: _openPrivacyOptions,
                   bottomBanner:
-                      hasAccess ? null : const HomeAdBanner(isPremium: false),
+                      _adsFree ? null : const HomeAdBanner(isPremium: false),
                 )
               : OnboardingPage(
                   settings: settings,
@@ -237,7 +262,10 @@ class _NovaAppState extends State<NovaApp> {
                           .then((_) {
                         if (startNow) {
                           _startDailyPause(
-                            settings.dailyPickFor(todayOrdinal()),
+                            settings.dailyPickFor(
+                              todayOrdinal(),
+                              allowedExperiences: accessibleExperiences(_tier),
+                            ),
                             guided: true,
                           );
                         }
@@ -295,7 +323,7 @@ class _NovaAppState extends State<NovaApp> {
                   final info = experienceById(id);
                   unawaited(_open(info));
                 },
-                onLockedTap: _offerRewardedUnlock,
+                onLockedTap: _openPaywall,
               ),
               reducedMotion: settings.reducedMotion,
             ),
@@ -304,73 +332,165 @@ class _NovaAppState extends State<NovaApp> {
     );
   }
 
-  /// Rewarded trial: explicit user choice, clear reward (24 h Premium),
-  /// paywall always offered as the alternative. Never forced.
-  void _offerRewardedUnlock() {
+  /// Écran Premium honnête au clic sur une expérience verrouillée :
+  /// ce qui reste gratuit, l'aperçu rewarded d'UNE séance (1/jour,
+  /// états chargement/échec visibles, récompense seulement après
+  /// visionnage complet) et le paywall en alternative. Jamais forcé.
+  void _openLockedExperience(ExperienceInfo info) {
     final context = _navigatorKey.currentContext;
     if (context == null) return;
     final s = settings.strings;
+    final quotaAvailable = canGrantPreviewToday(
+      todayOrdinal: todayOrdinal(),
+      lastGrantOrdinal: settings.previewGrantOrdinal,
+    );
     unawaited(
       showModalBottomSheet<void>(
         context: context,
         showDragHandle: true,
+        isScrollControlled: true,
         builder: (sheetContext) {
-          return SafeArea(
-            child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(24, 8, 24, 24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  Text(
-                    s.t('premium.rewarded.title'),
-                    style: Theme.of(sheetContext)
-                        .textTheme
-                        .titleLarge
-                        ?.copyWith(fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(s.t('premium.rewarded.desc')),
-                  const SizedBox(height: 20),
-                  FilledButton.icon(
-                    icon: const Icon(Icons.play_circle_outline_rounded),
-                    label: Text(s.t('premium.rewarded.cta')),
-                    onPressed: () {
-                      Navigator.of(sheetContext).pop();
-                      unawaited(
-                        AdsService.instance.showRewarded(
-                          isPremium: _hasPremiumAccess,
-                          isInSession: false,
-                          userInitiated: true,
-                          onReward: (_) {
-                            final expiry = _unlock.grantRewardedUnlock();
-                            unawaited(
-                              settings.setPremiumUnlockExpiryMs(
-                                expiry.millisecondsSinceEpoch,
-                              ),
-                            );
-                            if (mounted) setState(() {});
-                          },
-                          onUnavailable: () {
-                            _messengerKey.currentState?.showSnackBar(
-                              SnackBar(content: Text(s.t('billing.error'))),
-                            );
-                          },
+          var busy = false;
+          String? errorText;
+          return StatefulBuilder(
+            builder: (sheetContext, setSheetState) {
+              return SafeArea(
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(24, 8, 24, 24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      Row(
+                        children: <Widget>[
+                          const Icon(
+                            Icons.lock_rounded,
+                            color: NovaColors.gold,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              '${s.expName(info.id)} · '
+                              '${s.t('premium.badge')}',
+                              style: Theme.of(sheetContext)
+                                  .textTheme
+                                  .titleLarge
+                                  ?.copyWith(fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Text(s.t('premium.lockedExperience')),
+                      const SizedBox(height: 8),
+                      Text(s.t('premium.rewarded.desc')),
+                      if (!quotaAvailable) ...<Widget>[
+                        const SizedBox(height: 8),
+                        Text(
+                          s.t('preview.usedToday'),
+                          style: Theme.of(sheetContext)
+                              .textTheme
+                              .bodyMedium
+                              ?.copyWith(fontWeight: FontWeight.w700),
                         ),
-                      );
-                    },
+                      ],
+                      if (errorText != null) ...<Widget>[
+                        const SizedBox(height: 8),
+                        Text(
+                          errorText!,
+                          style: Theme.of(sheetContext)
+                              .textTheme
+                              .bodyMedium
+                              ?.copyWith(
+                                color: Theme.of(sheetContext).colorScheme.error,
+                                height: 1.35,
+                              ),
+                        ),
+                      ],
+                      const SizedBox(height: 20),
+                      FilledButton.icon(
+                        icon: busy
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(
+                                Icons.play_circle_outline_rounded,
+                              ),
+                        label: Text(
+                          busy
+                              ? s.t('ads.rewardedLoading')
+                              : s.t('premium.rewarded.cta'),
+                        ),
+                        onPressed: (!quotaAvailable || busy)
+                            ? null
+                            : () {
+                                setSheetState(() {
+                                  busy = true;
+                                  errorText = null;
+                                });
+                                var earned = false;
+                                unawaited(
+                                  AdsService.instance.showRewarded(
+                                    isPremium: _adsFree,
+                                    isInSession: false,
+                                    userInitiated: true,
+                                    onReward: (reward) {
+                                      earned = true;
+                                      unawaited(
+                                        settings.grantPreview(
+                                          ExperiencePreview.granted(
+                                            experience: info.id,
+                                            now: reward.earnedAt,
+                                            grantOrdinal: todayOrdinal(),
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                    onDismissed: (rewardEarned) {
+                                      if (!sheetContext.mounted) return;
+                                      if (rewardEarned && earned) {
+                                        Navigator.of(sheetContext).pop();
+                                        unawaited(_open(info));
+                                      } else {
+                                        setSheetState(() {
+                                          busy = false;
+                                          errorText =
+                                              s.t('ads.rewardedNotFinished');
+                                        });
+                                      }
+                                    },
+                                    onUnavailable: (reason) {
+                                      if (!sheetContext.mounted) return;
+                                      setSheetState(() {
+                                        busy = false;
+                                        errorText = reason ==
+                                                RewardedUnavailable.consent
+                                            ? s.t('ads.consentNeeded')
+                                            : s.t('ads.rewardedFailed');
+                                      });
+                                    },
+                                  ),
+                                );
+                              },
+                      ),
+                      const SizedBox(height: 10),
+                      OutlinedButton(
+                        onPressed: busy
+                            ? null
+                            : () {
+                                Navigator.of(sheetContext).pop();
+                                _openPaywall();
+                              },
+                        child: Text(s.t('premium.unlock')),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 10),
-                  OutlinedButton(
-                    onPressed: () {
-                      Navigator.of(sheetContext).pop();
-                      _openPaywall();
-                    },
-                    child: Text(s.t('premium.unlock')),
-                  ),
-                ],
-              ),
-            ),
+                ),
+              );
+            },
           );
         },
       ),
@@ -406,6 +526,8 @@ class _NovaAppState extends State<NovaApp> {
 
   Future<void> _open(ExperienceInfo info) async {
     final started = DateTime.now();
+    final previewSession =
+        _preview?.experience == info.id && _tier == NovaAccessTier.free;
     await _navigatorKey.currentState?.push(
       novaRoute<void>(
         _pageFor(info),
@@ -414,6 +536,11 @@ class _NovaAppState extends State<NovaApp> {
     );
     final seconds = DateTime.now().difference(started).inSeconds;
     await settings.recordSession(info.id, seconds);
+    if (previewSession) {
+      // Fin de séance : l'aperçu se referme (quota du jour consommé).
+      await settings.endPreview();
+      if (mounted) setState(() {});
+    }
   }
 
   Widget _pageFor(ExperienceInfo info) {

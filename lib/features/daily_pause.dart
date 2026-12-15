@@ -23,6 +23,7 @@ class DailyPauseCard extends StatelessWidget {
     required this.onStart,
     this.isPremiumEntitled = false,
     this.hasPremiumAccess = false,
+    this.allowedExperiences,
     this.today,
   });
 
@@ -38,6 +39,10 @@ class DailyPauseCard extends StatelessWidget {
   /// ambiance Premium audible et modifiable.
   final bool hasPremiumAccess;
 
+  /// Expériences accessibles au niveau courant : en Free, le tirage
+  /// ne propose que les 5 gratuites, jamais un mur Premium.
+  final Set<ExperienceId>? allowedExperiences;
+
   /// Jour civil injectable pour les tests/captures ; défaut : aujourd'hui.
   final int? today;
 
@@ -49,7 +54,8 @@ class DailyPauseCard extends StatelessWidget {
         final theme = Theme.of(context);
         final s = settings.strings;
         final ordinal = today ?? todayOrdinal();
-        final pick = settings.dailyPickFor(ordinal);
+        final pick = settings.dailyPickFor(ordinal,
+            allowedExperiences: allowedExperiences);
         final info = experienceById(pick.experience);
         final done = settings.isPauseDone(ordinal);
         final display = settings.streak.displayFor(ordinal);
@@ -221,6 +227,7 @@ class DailyPauseCard extends StatelessWidget {
                               settings.replaceDailyPause(
                                 ordinal,
                                 isPremiumEntitled: isPremiumEntitled,
+                                allowedExperiences: allowedExperiences,
                               ),
                             );
                           },
@@ -354,7 +361,11 @@ class DailyPauseCard extends StatelessWidget {
         novaHaptic(settings);
         final pool = kAmbiencePoolByMoment[settings.moment]!;
         final next = pool[(pool.indexOf(pick.ambience) + 1) % pool.length];
-        unawaited(settings.setDailyAmbience(ordinal, next));
+        unawaited(settings.setDailyAmbience(
+          ordinal,
+          next,
+          allowedExperiences: allowedExperiences,
+        ));
       },
       child: chip,
     );

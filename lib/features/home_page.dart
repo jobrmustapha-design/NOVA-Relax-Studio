@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../business/premium_features.dart';
 import '../core/experience.dart';
 import '../core/motion.dart';
 import '../core/nova_theme.dart';
@@ -23,6 +24,9 @@ class HomePage extends StatefulWidget {
     required this.settings,
     required this.sound,
     required this.onOpen,
+    this.onLockedExperience,
+    this.tier = NovaAccessTier.free,
+    this.preview,
     this.isPremium = false,
     this.isPremiumEntitled = false,
     this.onStartDailyPause,
@@ -36,7 +40,18 @@ class HomePage extends StatefulWidget {
   final NovaSound sound;
   final void Function(ExperienceInfo) onOpen;
 
-  /// Premium access (validated purchase or active rewarded unlock).
+  /// Clic sur une expérience Premium verrouillée : écran Premium
+  /// honnête (aperçu rewarded 1/jour ou paywall), jamais un mur muet.
+  final void Function(ExperienceInfo)? onLockedExperience;
+
+  /// Niveau d'accès durable (5 gratuites / 7 Premium, 15/12/2026).
+  final NovaAccessTier tier;
+
+  /// Aperçu rewarded actif, s'il y en a un (une expérience, une séance).
+  final ExperiencePreview? preview;
+
+  /// Accès aux fonctions Premium (thèmes, ambiances, programmes) :
+  /// niveau Premium uniquement, ni déblocage ni aperçu.
   final bool isPremium;
 
   /// Premium acheté et validé (entitlement) : remplacements de la
@@ -82,9 +97,32 @@ class _HomePageState extends State<HomePage> {
     return null;
   }
 
+  bool _isAccessible(ExperienceInfo info) => isExperienceAccessible(
+        info.id,
+        tier: widget.tier,
+        preview: widget.preview,
+      );
+
+  bool _isPreview(ExperienceInfo info) =>
+      widget.tier == NovaAccessTier.free &&
+      widget.preview != null &&
+      widget.preview!.experience == info.id &&
+      widget.preview!.isActiveAt(DateTime.now());
+
   void _open(ExperienceInfo info) {
     unawaited(widget.sound.play('tap'));
     novaHaptic(_settings);
+    if (!_isAccessible(info)) {
+      // Verrouillée : écran Premium honnête, jamais d'ouverture
+      // silencieuse ni de bouton mort.
+      final locked = widget.onLockedExperience;
+      if (locked != null) {
+        locked(info);
+      } else {
+        widget.onOpenPremium?.call();
+      }
+      return;
+    }
     widget.onOpen(info);
   }
 
@@ -164,6 +202,10 @@ class _HomePageState extends State<HomePage> {
         final last = _lastExperience;
 
         return Scaffold(
+          // Bannière ancrée hors du défilement : visible dès
+          // l'accueil, jamais en surimpression (correction du clic
+          // pub sans réponse, 15/12/2026).
+          bottomNavigationBar: widget.bottomBanner,
           body: SafeArea(
             child: Center(
               child: ConstrainedBox(
@@ -183,6 +225,7 @@ class _HomePageState extends State<HomePage> {
                         settings: _settings,
                         isPremiumEntitled: widget.isPremiumEntitled,
                         hasPremiumAccess: widget.isPremium,
+                        allowedExperiences: accessibleExperiences(widget.tier),
                         onStart: (pick) {
                           unawaited(widget.sound.play('tap'));
                           novaHaptic(_settings);
@@ -263,10 +306,6 @@ class _HomePageState extends State<HomePage> {
                       )
                     else
                       _buildGrid(context, visible),
-                    if (widget.bottomBanner != null) ...<Widget>[
-                      const SizedBox(height: 24),
-                      widget.bottomBanner!,
-                    ],
                   ],
                 ),
               ),
@@ -815,20 +854,81 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
           const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: info.color.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(
-              _categoryLabel(info.category),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelSmall?.copyWith(
-                fontWeight: FontWeight.w700,
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: <Widget>[
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: info.color.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  _categoryLabel(info.category),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
-            ),
+              if (!_isAccessible(info))
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: NovaColors.gold.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      const Icon(
+                        Icons.lock_rounded,
+                        size: 13,
+                        color: NovaColors.gold,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        s.t('premium.badge'),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: NovaColors.gold,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else if (_isPreview(info))
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: NovaColors.cyan.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      const Icon(
+                        Icons.play_circle_outline_rounded,
+                        size: 13,
+                        color: NovaColors.cyan,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        s.t('premium.previewBadge'),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: NovaColors.cyan,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
           ),
         ],
       ),
