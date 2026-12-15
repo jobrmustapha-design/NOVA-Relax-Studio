@@ -2,7 +2,8 @@
 # Emulator smoke test: install the release APK, launch it, verify the
 # process stays alive and no fatal exception hits logcat.
 # Runs inside reactivecircus/android-emulator-runner (adb available).
-set -u
+set -ux
+trap 'adb logcat -d > logcat.txt 2>/dev/null || echo "no logcat" > logcat.txt' EXIT
 PKG=com.elaprint.novarelax
 echo "Artifact tree:"; find builds -type f | head -20
 APK=$(find builds -name 'app-release.apk' | head -1)

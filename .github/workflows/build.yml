@@ -141,17 +141,17 @@ jobs:
       - name: Install, launch and verify the app stays alive
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          # API 33 x86_64 google_apis: lighter/faster boot than 34/pixel_6
-          # (previous runs hung at boot). App minSdk is 24, targetSdk 36;
-          # a 33 emulator still exercises the minified release APK, R8
+          # API 29 x86_64 google_apis, Nexus 5X: lightest reliable boot
+          # (34/pixel_6 and 33 runs failed before the script). minSdk 24;
+          # still exercises the minified release APK, R8
           # keeps and the WorkManager/Room startup path that crashed.
-          api-level: 33
+          api-level: 29
           arch: x86_64
           target: google_apis
-          profile: Nexus 6
+          profile: Nexus 5X
           disable-animations: true
           emulator-boot-timeout: 600
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -cores 2 -memory 4096
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           script: bash .github/scripts/smoke.sh
 
       - name: Upload smoke evidence
@@ -167,12 +167,13 @@ jobs:
 
       # Job logs require admin rights via API; publish smoke evidence to
       # the public test release on failure so the cause is diagnosable.
-      - name: Publish smoke evidence on failure
-        if: failure() && github.ref == 'refs/heads/main'
+      - name: Publish smoke evidence (always)
+        if: always() && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v4.0.2-test
           name: NOVA Relax Studio V4.0.2 — test builds
+          fail_on_unmatched_files: false
           files: |
             smoke.png
             logcat.txt
