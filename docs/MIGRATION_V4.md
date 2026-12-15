@@ -1,6 +1,8 @@
 # NOVA Relax Studio — Migration V4 (business)
 
-Date : 14 décembre 2026 · Version : **4.0.0+4** · applicationId inchangé :
+> Document historique de la migration V4 (14/12/2026). État actuel et référence officielle : [`CAHIER_DES_CHARGES.md`](CAHIER_DES_CHARGES.md).
+>
+> Date : 14 décembre 2026 · Version : **4.0.0+4** · applicationId inchangé :
 `com.elaprint.novarelax`
 
 ## 1. Décision de base

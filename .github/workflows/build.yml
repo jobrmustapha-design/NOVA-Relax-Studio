@@ -2,7 +2,7 @@ name: Build NOVA Relax Studio
 
 # CI for NOVA Relax Studio V4 (business: NOVA Premium + AdMob, test IDs).
 # Runs analysis + tests and builds a debug APK, a release APK and a
-# release AAB, then publishes them to the v4.0.0-test GitHub Release.
+# release AAB, then publishes them to the v4.0.2-test GitHub Release (update tag_name on each delivered version).
 #
 # Signing note: this repo contains no keystore and no key.properties
 # (git-ignored secrets). The standard Flutter template therefore signs the

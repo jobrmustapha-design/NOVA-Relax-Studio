@@ -4,7 +4,7 @@
 > validation serveur (`server/`), notifications temps réel (RTDN), AdMob,
 > signature de l'app. État au moment de l'écriture : le serveur de validation
 > est **prêt à déployer mais non déployé**, aucun secret réel n'existe dans le
-> dépôt, et la monétisation n'est pas encore branchée dans l'app livrée (V3).
+> dépôt, et la monétisation est branchée dans l'app depuis la V4 (4.0.2+6 au 15/12/2026) mais en identifiants de test AdMob et sans produits Play Console créés : aucun revenu réel possible en l'état. État officiel : voir CAHIER_DES_CHARGES.md.
 > Rien ici ne doit être présenté comme « en production » avant provisionnement
 > réel et test avec un achat de testeur licence.
 

@@ -1,11 +1,11 @@
-# NOVA Relax Studio — V4
+# NOVA Relax Studio
 
 **Twelve mindful, tactile mini-experiences in one calm, premium app.**
 No scores to beat, no timers pressuring you, no failure states — just touch,
 breathe, create and unwind. Free with respectful ads, or **NOVA Premium**
 (subscription or lifetime) for the full, ad-free studio.
 
-- **Version:** 4.0.0+4
+- **Version:** 4.0.2+6 (15 December 2026) — launch crash fixed (R8/WorkManager), release APK launch proven on emulator in CI; awaiting validation on the owner's Redmi
 - **Android applicationId:** `com.elaprint.novarelax` (unchanged since V3)
 - **Built with:** Flutter (stable in CI) / Dart — Material 3, deep-navy /
   cyan / gold identity, dark & light themes
@@ -14,9 +14,19 @@ breathe, create and unwind. Free with respectful ads, or **NOVA Premium**
   fully offline and live only on the device (`shared_preferences`). Network
   is used only by AdMob (ads) and Google Play Billing (purchases) — see
   *Permissions & privacy* below.
+- **Specification (official reference):** [`docs/CAHIER_DES_CHARGES.md`](docs/CAHIER_DES_CHARGES.md)
+  (FR) — vision, the 12 experiences, Free/Premium model, Billing/ads rules,
+  quality requirements, crash lessons, honest status and roadmap.
 - **Migration notes:** [`docs/MIGRATION_V4.md`](docs/MIGRATION_V4.md) (FR) —
   decision record, product IDs, indicative prices, honest status and the
   store/AdMob checklist that remains outside this repo.
+
+## Screenshots
+
+Home and the 12 experiences (French, dark theme), plus the real 4.0.2
+emulator launch capture: [`docs/screenshots/`](docs/screenshots/).
+
+![Contact sheet — home + 12 experiences](docs/screenshots/planche-contact.png)
 
 ## The 12 experiences
 
@@ -74,8 +84,11 @@ never from a hardcoded string. Product IDs are immutable once created in
 Play Console — create them exactly as above (see `docs/MIGRATION_V4.md` for
 the `yearly` vs `annual` naming note).
 
-Premium positioning: no ads, all premium themes, all sound ambiences, all
-guided programs, advanced customization. The free tier keeps the full
+Premium positioning: no ads, 4 premium themes (Forest, Dusk, Deep Ocean,
+Powder Rose — light & dark palettes), 4 original sound ambiences (rain,
+forest, waves, night), 3 guided programs (Sleep, Breathing, Focus),
+advanced customization. A rewarded ad can also unlock Premium temporarily
+for 24 hours, only on explicit user action. The free tier keeps the full
 12-experience core; ads stay respectful (no interstitial during an
 experience, rewarded only on explicit user action).
 
@@ -122,7 +135,7 @@ flow (UMP, bundled with `google_mobile_ads`) must be configured. Details in
   — the project's Flutter defaults already satisfy this)
 - Android Studio / Android SDK with a device or emulator (Android-first;
   the Dart code itself is platform-agnostic)
-- JDK 17 (required by the Android Gradle toolchain)
+- JDK 17+ for Gradle (CI uses JDK 21)
 - Check your setup with `flutter doctor`
 
 ## Getting started
@@ -154,11 +167,16 @@ flutter build appbundle --release  # build/app/outputs/bundle/release/app-releas
 > locally / via CI secrets. See `docs/MIGRATION_V4.md`.
 
 Continuous integration (`.github/workflows/build.yml`, Flutter stable +
-Java 17) runs `pub get`, `analyze`, `test`, then builds the debug APK, the
-release APK and the release AAB (both debug-key signed, as noted above) on
-every push to `main` (and on manual dispatch). Artifacts are uploaded to the
-workflow run and published to the **`v4.0.0-test`** GitHub Release for direct
-download on a test device.
+JDK 21) runs `pub get`, `analyze`, `test` (130 tests), then builds the debug
+APK, the minified release APK and the release AAB (both debug-key signed, as
+noted above) on every push to `main` (and on manual dispatch). Artifacts are
+published to the **`v4.0.2-test`** GitHub Release for direct download on a
+test device. A second CI job then **installs and launches the exact minified
+release APK on an emulator** (process alive after 25 s, logcat without
+`FATAL EXCEPTION`, screenshot evidence) — mandatory since the 4.0.0/4.0.1
+launch crash, see `docs/CAHIER_DES_CHARGES.md` §10. Release builds keep
+WorkManager/Room classes via `android/app/proguard-rules.pro`; never remove
+those rules.
 
 ## Project structure
 
@@ -185,10 +203,12 @@ lib/
 assets/sounds/                  Original synthesized .wav effects + ambiences
 tools/generate_sounds.py        Regenerates the sound assets
 test/                           Unit & widget tests
+docs/CAHIER_DES_CHARGES.md      Official specification (FR)
+docs/screenshots/               UI captures + emulator launch proof
 docs/MIGRATION_V4.md            V4 decision record + store/AdMob checklist (FR)
 docs/CONTRACT.md                Internal integration contract (V3 build)
 docs/LIVRAISON.md               Delivery checklist (FR)
-.github/workflows/build.yml     CI: analyze + test + APK/AAB + v4.0.0-test release
+.github/workflows/build.yml     CI: analyze + test + APK/AAB + emulator smoke + test release
 ```
 
 ## Languages & offline behaviour
