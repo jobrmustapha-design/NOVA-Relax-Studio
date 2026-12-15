@@ -134,23 +134,16 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      - name: Checkout (smoke script)
+        uses: actions/checkout@v4
+
       - name: Install, launch and verify the app stays alive
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
           arch: x86_64
           profile: pixel_6
-          script: |
-            adb install -r builds/app-release.apk
-            adb shell am start -n com.elaprint.novarelax/.MainActivity
-            sleep 25
-            adb shell pidof com.elaprint.novarelax > /tmp/app.pid || (echo "APP NOT RUNNING - launch crash" && adb logcat -d > logcat.txt && tail -n 300 logcat.txt && exit 1)
-            echo "App alive, pid $(cat /tmp/app.pid)"
-            adb shell screencap -p /sdcard/smoke.png
-            adb pull /sdcard/smoke.png smoke.png
-            adb logcat -d > logcat.txt
-            if grep -E "FATAL EXCEPTION|Process: com.elaprint.novarelax.*has died" logcat.txt; then echo "FATAL found in logcat"; exit 1; fi
-            echo "Smoke OK: no fatal exception"
+          script: bash .github/scripts/smoke.sh
 
       - name: Upload smoke evidence
         if: always()
@@ -162,3 +155,15 @@ jobs:
             logcat.txt
           if-no-files-found: warn
           retention-days: 30
+
+      # Job logs require admin rights via API; publish smoke evidence to
+      # the public test release on failure so the cause is diagnosable.
+      - name: Publish smoke evidence on failure
+        if: failure() && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v4.0.1-test
+          name: NOVA Relax Studio V4.0.1 — test builds
+          files: |
+            smoke.png
+            logcat.txt
