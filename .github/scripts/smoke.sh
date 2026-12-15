@@ -4,7 +4,11 @@
 # Runs inside reactivecircus/android-emulator-runner (adb available).
 set -u
 PKG=com.elaprint.novarelax
-adb install -r builds/app-release.apk || exit 1
+echo "Artifact tree:"; find builds -type f | head -20
+APK=$(find builds -name 'app-release.apk' | head -1)
+if [ -z "$APK" ]; then echo "APK not found in artifact"; exit 1; fi
+echo "Installing $APK"
+adb install -r "$APK" || exit 1
 adb shell am start -n $PKG/.MainActivity
 sleep 25
 adb shell screencap -p /sdcard/smoke.png
