@@ -111,7 +111,17 @@ class _HomeAdBannerState extends State<HomeAdBanner> {
     final unitId = _service.config.bannerUnitId;
     if (unitId == null || !_service.canRequestAds) return;
     _loading = true;
+    try {
+      await _loadBannerInner(width, unitId);
+    } on Object catch (e) {
+      // Le SDK pub ne doit jamais tuer l'accueil.
+      debugPrint('HomeAdBanner: chargement impossible ($e).');
+      _loading = false;
+      if (mounted) setState(() => _failed = true);
+    }
+  }
 
+  Future<void> _loadBannerInner(double width, String unitId) async {
     // Taille adaptative ancrée, calculée pour la largeur disponible.
     final adaptiveSize =
         await AdSize.getLargeAnchoredAdaptiveBannerAdSize(width.truncate());

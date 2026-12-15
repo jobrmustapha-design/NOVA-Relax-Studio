@@ -1,7 +1,7 @@
 name: nova_relax_studio
 description: NOVA Relax Studio - twelve mindful interactive experiences, with NOVA Premium (subscriptions + lifetime) and respectful ads.
 publish_to: 'none'
-version: 4.0.0+4
+version: 4.0.1+5
 
 environment:
   sdk: '>=3.3.0 <4.0.0'

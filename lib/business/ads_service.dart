@@ -82,9 +82,11 @@ class AdsService {
     }
     _initializing = true;
     try {
-      await _gatherConsent();
+      await _gatherConsent().timeout(const Duration(seconds: 15));
       if (await ConsentInformation.instance.canRequestAds()) {
-        await MobileAds.instance.initialize();
+        await MobileAds.instance
+            .initialize()
+            .timeout(const Duration(seconds: 15));
         _sdkInitialized = true;
       }
       await _refreshConsentStatus();
@@ -179,17 +181,21 @@ class AdsService {
   /// réglages), puis met à jour le statut exposé à l'UI.
   Future<void> showPrivacyOptionsForm() async {
     final completer = Completer<void>();
-    await ConsentForm.showPrivacyOptionsForm((FormError? error) {
-      if (error != null) {
-        debugPrint(
-          'AdsService: options de confidentialité '
-          '${error.errorCode} ${error.message}',
-        );
-      }
-      if (!completer.isCompleted) completer.complete();
-    });
-    await completer.future;
-    await _refreshConsentStatus();
+    try {
+      await ConsentForm.showPrivacyOptionsForm((FormError? error) {
+        if (error != null) {
+          debugPrint(
+            'AdsService: options de confidentialité '
+            '${error.errorCode} ${error.message}',
+          );
+        }
+        if (!completer.isCompleted) completer.complete();
+      });
+      await completer.future.timeout(const Duration(seconds: 60));
+      await _refreshConsentStatus();
+    } on Object catch (e) {
+      debugPrint('AdsService: options de confidentialité indisponibles ($e).');
+    }
   }
 
   // ---------------------------------------------------------------------
@@ -210,24 +216,30 @@ class AdsService {
     final unitId = _config.rewardedUnitId;
     if (unitId == null) return;
     _rewardedLoading = true;
-    RewardedAd.load(
-      adUnitId: unitId,
-      request: buildAdRequest(),
-      rewardedAdLoadCallback: RewardedAdLoadCallback(
-        onAdLoaded: (RewardedAd ad) {
-          _rewardedLoading = false;
-          _rewardedAd = ad;
-        },
-        onAdFailedToLoad: (LoadAdError error) {
-          _rewardedLoading = false;
-          _rewardedAd = null;
-          debugPrint(
-            'AdsService: rewarded non chargé '
-            '${error.code} ${error.message}',
-          );
-        },
-      ),
-    );
+    try {
+      RewardedAd.load(
+        adUnitId: unitId,
+        request: buildAdRequest(),
+        rewardedAdLoadCallback: RewardedAdLoadCallback(
+          onAdLoaded: (RewardedAd ad) {
+            _rewardedLoading = false;
+            _rewardedAd = ad;
+          },
+          onAdFailedToLoad: (LoadAdError error) {
+            _rewardedLoading = false;
+            _rewardedAd = null;
+            debugPrint(
+              'AdsService: rewarded non chargé '
+              '${error.code} ${error.message}',
+            );
+          },
+        ),
+      );
+    } on Object catch (e) {
+      _rewardedLoading = false;
+      _rewardedAd = null;
+      debugPrint('AdsService: rewarded non chargé ($e).');
+    }
   }
 
   /// Affiche la vidéo récompensée préchargée.
@@ -271,11 +283,17 @@ class AdsService {
         onUnavailable?.call();
       },
     );
-    await ad.show(
-      onUserEarnedReward: (AdWithoutView ad, RewardItem reward) {
-        onReward(ThemeUnlockReward.earnedAt(DateTime.now().toUtc()));
-      },
-    );
+    try {
+      await ad.show(
+        onUserEarnedReward: (AdWithoutView ad, RewardItem reward) {
+          onReward(ThemeUnlockReward.earnedAt(DateTime.now().toUtc()));
+        },
+      );
+    } on Object catch (e) {
+      debugPrint('AdsService: rewarded non affiché ($e).');
+      onUnavailable?.call();
+      return false;
+    }
     return true;
   }
 

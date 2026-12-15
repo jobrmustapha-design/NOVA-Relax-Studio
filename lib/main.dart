@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'dart:ui' show PlatformDispatcher;
+
 import 'package:flutter/material.dart';
 
 import 'business/ad_banner.dart';
@@ -29,12 +31,60 @@ import 'features/home_page.dart';
 import 'features/programs_page.dart';
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  final settings = await NovaSettings.load();
-  final sound = NovaSound()..enabled = settings.sound;
-  await sound.init();
-  final billing = BillingService(gateway: InAppPurchaseBillingGateway());
-  runApp(NovaApp(settings: settings, sound: sound, billing: billing));
+  // Filet de sécurité global (crash Redmi 15/12/2026) : aucune erreur
+  // Dart, synchrone ou asynchrone, ne doit fermer l'application.
+  // Les services (billing, pub, audio) dégradent proprement ; le reste
+  // est journalisé et l'interface continue.
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    debugPrint('NOVA: erreur Flutter absorbée : ${details.exception}');
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    debugPrint('NOVA: erreur plateforme absorbée : $error');
+    return true;
+  };
+  ErrorWidget.builder = (details) => const Material(
+        color: Color(0xFF0B1226),
+        child: Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(
+              'Un petit souci est survenu.\nRevenez en arrière et réessayez.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white70),
+            ),
+          ),
+        ),
+      );
+  await runZonedGuarded<Future<void>>(
+    () async {
+      WidgetsFlutterBinding.ensureInitialized();
+      NovaSettings settings;
+      try {
+        settings =
+            await NovaSettings.load().timeout(const Duration(seconds: 5));
+      } on Object catch (error) {
+        debugPrint('NOVA: réglages en mémoire ($error).');
+        settings = NovaSettings.inMemory();
+      }
+      final sound = NovaSound()..enabled = settings.sound;
+      final billing = BillingService(gateway: InAppPurchaseBillingGateway());
+      runApp(NovaApp(settings: settings, sound: sound, billing: billing));
+      // Audio différé après le premier frame : jamais bloquant, jamais
+      // fatal (init() absorbe déjà ses erreurs, timeout en plus).
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(
+          sound
+              .init()
+              .timeout(const Duration(seconds: 10))
+              .catchError((Object _) {}),
+        );
+      });
+    },
+    (error, stack) {
+      debugPrint('NOVA: erreur async absorbée : $error');
+    },
+  );
 }
 
 final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
@@ -80,12 +130,20 @@ class _NovaAppState extends State<NovaApp> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // Store + consent start after the first frame: never at launch
       // in front of the user, never blocking the home screen.
-      unawaited(billing.initialize());
+      // safeInitialize ne lève jamais : sans produits Play Console
+      // (APK hors store), l'app reste en mode gratuit au lieu de
+      // crasher au lancement.
+      unawaited(billing.safeInitialize());
       unawaited(
-        AdsService.instance.initialize().then((_) {
+        AdsService.instance
+            .initialize()
+            .timeout(const Duration(seconds: 30))
+            .then((_) {
           if (!_hasPremiumAccess) {
             AdsService.instance.preloadRewarded(isPremium: false);
           }
+        }).catchError((Object error) {
+          debugPrint('NOVA: démarrage sans publicité ($error).');
         }),
       );
     });
@@ -164,8 +222,24 @@ class _NovaAppState extends State<NovaApp> {
               PaywallPage(
                 storePrices: billing.catalog?.storePrices,
                 isPremium: billing.entitlement.isPremium,
-                onPurchase: (plan) => unawaited(billing.buyPlanId(plan)),
-                onRestore: () => unawaited(billing.restore()),
+                onPurchase: (plan) => unawaited(
+                  billing.buyPlanId(plan).catchError((Object _) {
+                    _messengerKey.currentState?.showSnackBar(
+                      SnackBar(
+                        content: Text(settings.strings.t('billing.error')),
+                      ),
+                    );
+                  }),
+                ),
+                onRestore: () => unawaited(
+                  billing.restore().catchError((Object _) {
+                    _messengerKey.currentState?.showSnackBar(
+                      SnackBar(
+                        content: Text(settings.strings.t('billing.error')),
+                      ),
+                    );
+                  }),
+                ),
               ),
               reducedMotion: settings.reducedMotion,
             ),

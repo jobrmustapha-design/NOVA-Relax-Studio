@@ -17,6 +17,10 @@ class NovaSettings extends ChangeNotifier {
   /// settings then live in memory for the current run.
   NovaSettings._inMemory() : _prefs = null;
 
+  /// Réglages en mémoire (repli si le stockage est indisponible ou
+  /// trop lent au démarrage : l'app doit toujours s'ouvrir).
+  factory NovaSettings.inMemory() = NovaSettings._inMemory;
+
   final SharedPreferences? _prefs;
 
   static const String _kDark = 'nova3.dark';

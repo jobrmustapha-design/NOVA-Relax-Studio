@@ -607,6 +607,30 @@ class BillingService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Variante démarrage de [initialize] qui ne lève JAMAIS.
+  ///
+  /// Sur un APK installé hors Play Store, ou tant que les produits
+  /// n'existent pas dans Play Console, Play répond une erreur à
+  /// `queryProductDetails`/`queryPastPurchases` : [initialize] lève
+  /// alors, et un appel `unawaited` sans catch tue l'application au
+  /// lancement (crash Redmi du 15/12/2026, V4.0.0). Ici l'échec est
+  /// absorbé : l'app reste en mode gratuit, le flux d'achats reste
+  /// écouté, un nouvel essai reste possible (paywall/restauration).
+  /// Retourne `true` si l'initialisation a réussi.
+  Future<bool> safeInitialize({
+    Duration timeout = const Duration(seconds: 20),
+  }) async {
+    try {
+      await initialize().timeout(timeout);
+      return true;
+    } on Object catch (error) {
+      _storeAvailable = false;
+      notifyListeners();
+      debugPrint('BillingService: démarrage sans store ($error).');
+      return false;
+    }
+  }
+
   /// Charge (ou recharge) le catalogue store.
   Future<ProductCatalog> loadProducts() async {
     final catalog = await _gateway.queryProducts();
