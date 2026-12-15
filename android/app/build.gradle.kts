@@ -32,6 +32,19 @@ android {
 
     buildTypes {
         release {
+            // R8 minification ON with explicit keep rules. Without
+            // proguard-rules.pro, R8 stripped the Room-generated
+            // WorkDatabase_Impl used by WorkManager (transitive dep of
+            // google_mobile_ads) and the app crashed natively at launch
+            // in InitializationProvider, before any Dart code ran
+            // (Redmi, 4.0.0/4.0.1). Resource shrinking stays OFF: it buys
+            // little here and is another class of release-only breakage.
+            isMinifyEnabled = true
+            isShrinkResources = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
             // Debug-key signed on purpose for now: this repo holds no keystore
             // and no key.properties (git-ignored secrets). Release APK/AAB
             // artifacts are test builds only, NOT Google Play submissions.

@@ -80,7 +80,7 @@ jobs:
         if: failure() && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v4.0.1-test
+          tag_name: v4.0.2-test
           name: NOVA Relax Studio V4 — test builds
           files: |
             build-debug.log
@@ -102,10 +102,10 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v4.0.1-test
+          tag_name: v4.0.2-test
           name: NOVA Relax Studio V4 — test builds
           body: |
-            Test builds built by GitHub Actions from main (version 4.0.1+5).
+            Test builds built by GitHub Actions from main (version 4.0.2+6).
             app-release.apk and app-release.aab are signed with the debug key
             (no production keystore in repo): suitable for testing on a
             personal device, NOT for Google Play submission.
@@ -141,11 +141,17 @@ jobs:
       - name: Install, launch and verify the app stays alive
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          # API 33 x86_64 google_apis: lighter/faster boot than 34/pixel_6
+          # (previous runs hung at boot). App minSdk is 24, targetSdk 36;
+          # a 33 emulator still exercises the minified release APK, R8
+          # keeps and the WorkManager/Room startup path that crashed.
+          api-level: 33
           arch: x86_64
-          profile: pixel_6
+          target: google_apis
+          profile: Nexus 6
           disable-animations: true
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          emulator-boot-timeout: 600
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -cores 2 -memory 4096
           script: bash .github/scripts/smoke.sh
 
       - name: Upload smoke evidence
@@ -165,8 +171,8 @@ jobs:
         if: failure() && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v4.0.1-test
-          name: NOVA Relax Studio V4.0.1 — test builds
+          tag_name: v4.0.2-test
+          name: NOVA Relax Studio V4.0.2 — test builds
           files: |
             smoke.png
             logcat.txt
