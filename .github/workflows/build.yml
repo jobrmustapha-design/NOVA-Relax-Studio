@@ -121,6 +121,7 @@ jobs:
     name: Emulator smoke test (install + launch + alive)
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - name: Download build artifacts
         uses: actions/download-artifact@v4
@@ -143,6 +144,8 @@ jobs:
           api-level: 34
           arch: x86_64
           profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: bash .github/scripts/smoke.sh
 
       - name: Upload smoke evidence
