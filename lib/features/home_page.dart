@@ -5,16 +5,18 @@ import 'package:flutter/material.dart';
 import '../core/experience.dart';
 import '../core/motion.dart';
 import '../core/nova_theme.dart';
+import '../core/ritual.dart';
 import '../core/settings.dart';
 import '../core/sound.dart';
 import '../core/widgets.dart';
+import 'daily_pause.dart';
 import 'settings_page.dart';
 
 /// Premium, calm home screen for NOVA Relax Studio.
 ///
-/// Healthy retention only: a deterministic daily suggestion, optional
-/// favourites and a simple session/minute counter. No streaks, no
-/// countdown pressure, no guilt mechanics.
+/// Healthy retention only: the daily pause ritual and gentle streak
+/// (Phase 0 blocs 1-2, plan v2 §4 — grace days, never guilt), optional
+/// favourites and a simple session/minute counter.
 class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
@@ -22,6 +24,8 @@ class HomePage extends StatefulWidget {
     required this.sound,
     required this.onOpen,
     this.isPremium = false,
+    this.isPremiumEntitled = false,
+    this.onStartDailyPause,
     this.onOpenPremium,
     this.onOpenPrograms,
     this.onPrivacyOptions,
@@ -34,6 +38,14 @@ class HomePage extends StatefulWidget {
 
   /// Premium access (validated purchase or active rewarded unlock).
   final bool isPremium;
+
+  /// Premium acheté et validé (entitlement) : remplacements de la
+  /// pause du jour illimités. L'aperçu récompensé ne suffit pas.
+  final bool isPremiumEntitled;
+
+  /// Lance la session de pause du jour ; à défaut, l'expérience
+  /// tirée s'ouvre simplement via [onOpen].
+  final void Function(DailyPausePick pick)? onStartDailyPause;
   final VoidCallback? onOpenPremium;
   final VoidCallback? onOpenPrograms;
   final VoidCallback? onPrivacyOptions;
@@ -59,13 +71,6 @@ class _HomePageState extends State<HomePage> {
   void dispose() {
     _searchController.dispose();
     super.dispose();
-  }
-
-  /// Deterministic suggestion: day of year modulo the 12 experiences.
-  ExperienceInfo get _todaySuggestion {
-    final now = DateTime.now();
-    final dayOfYear = now.difference(DateTime(now.year)).inDays;
-    return kExperiences[dayOfYear % kExperiences.length];
   }
 
   ExperienceInfo? get _lastExperience {
@@ -172,6 +177,26 @@ class _HomePageState extends State<HomePage> {
                     ),
                     const SizedBox(height: 16),
                     FadeSlideIn(
+                      delay: const Duration(milliseconds: 40),
+                      reducedMotion: reduced,
+                      child: DailyPauseCard(
+                        settings: _settings,
+                        isPremiumEntitled: widget.isPremiumEntitled,
+                        hasPremiumAccess: widget.isPremium,
+                        onStart: (pick) {
+                          unawaited(widget.sound.play('tap'));
+                          novaHaptic(_settings);
+                          final start = widget.onStartDailyPause;
+                          if (start != null) {
+                            start(pick);
+                          } else {
+                            widget.onOpen(experienceById(pick.experience));
+                          }
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    FadeSlideIn(
                       delay: const Duration(milliseconds: 60),
                       reducedMotion: reduced,
                       child: _buildHero(context),
@@ -181,12 +206,6 @@ class _HomePageState extends State<HomePage> {
                       delay: const Duration(milliseconds: 120),
                       reducedMotion: reduced,
                       child: _buildStats(context),
-                    ),
-                    const SizedBox(height: 24),
-                    FadeSlideIn(
-                      delay: const Duration(milliseconds: 180),
-                      reducedMotion: reduced,
-                      child: _buildSuggestion(context, _todaySuggestion),
                     ),
                     if (last != null) ...<Widget>[
                       const SizedBox(height: 12),
@@ -533,80 +552,6 @@ class _HomePageState extends State<HomePage> {
                 ),
               ],
             ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSuggestion(BuildContext context, ExperienceInfo info) {
-    final theme = Theme.of(context);
-    final s = _settings.strings;
-    final isFavorite = _settings.isFavorite(info.id);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        SectionHeader(
-          title: s.t('todaySuggestion'),
-          subtitle: s.t('suggestionSub'),
-        ),
-        const SizedBox(height: 12),
-        GlassCard(
-          onTap: () => _open(info),
-          borderColor: info.color.withValues(alpha: 0.55),
-          padding: const EdgeInsetsDirectional.fromSTEB(20, 20, 12, 20),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              _experienceIcon(info, size: 60),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      s.t('suggestionTitle'),
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: NovaColors.gold,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.6,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      s.expName(info.id),
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      s.expTagline(info.id),
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        height: 1.35,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    FilledButton.icon(
-                      onPressed: () => _open(info),
-                      icon: const Icon(Icons.play_arrow_rounded),
-                      label: Text(s.t('startSession')),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                onPressed: () => _toggleFavorite(info),
-                tooltip: isFavorite ? s.t('unfavorite') : s.t('favorite'),
-                icon: Icon(
-                  isFavorite
-                      ? Icons.favorite_rounded
-                      : Icons.favorite_border_rounded,
-                  color: isFavorite ? NovaColors.gold : null,
-                ),
-              ),
-            ],
           ),
         ),
       ],

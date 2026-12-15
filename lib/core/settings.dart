@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'experience.dart';
 import 'l10n.dart';
+import 'ritual.dart';
 
 /// Local-only settings and gentle progress for NOVA Relax Studio V3 Pro.
 ///
@@ -37,6 +38,22 @@ class NovaSettings extends ChangeNotifier {
   static const String _kPremiumUnlockExpiryMs = 'nova4.premiumUnlockExpiryMs';
   static const String _kAmbience = 'nova4.ambience';
   static const String _kAmbienceVolume = 'nova4.ambienceVolume';
+  // Phase 0 blocs 1-3 : rituel quotidien, 100 % local, jamais transmis
+  // (plan v2 §6.3). Objectif/moment/durée, pause du jour, série douce.
+  static const String _kGoal = 'nova5.goal';
+  static const String _kMoment = 'nova5.moment';
+  static const String _kDurationMinutes = 'nova5.durationMinutes';
+  static const String _kOnboardingDone = 'nova5.onboardingDone';
+  static const String _kStreakSegment = 'nova5.streakSegment';
+  static const String _kStreakGraces = 'nova5.streakGraces';
+  static const String _kStreakBest = 'nova5.streakBest';
+  static const String _kPickOrdinal = 'nova5.pickOrdinal';
+  static const String _kPickExperience = 'nova5.pickExperience';
+  static const String _kPickAmbience = 'nova5.pickAmbience';
+  static const String _kReplacements = 'nova5.replacements';
+  static const String _kReplacementsOrdinal = 'nova5.replacementsOrdinal';
+  static const String _kPauseDoneOrdinal = 'nova5.pauseDoneOrdinal';
+  static const String _kPauseHistory = 'nova5.pauseHistory';
 
   static const Set<String> _supportedLanguages = <String>{'en', 'fr', 'ar'};
 
@@ -62,6 +79,39 @@ class NovaSettings extends ChangeNotifier {
   /// Selected premium ambience name, or null for none.
   String? ambience;
   double ambienceVolume = 0.6;
+
+  // --- Rituel quotidien (Phase 0 blocs 1-3, local uniquement) ---
+
+  /// Objectif d'onboarding filtrant la pause du jour.
+  RitualGoal goal = RitualGoal.pause;
+
+  /// Moment préféré de la pause.
+  RitualMoment moment = RitualMoment.daytime;
+
+  /// Durée choisie de la pause : 1, 3 ou 5 minutes.
+  int durationMinutes = 3;
+
+  /// Onboarding déjà affiché (une seule fois, persisté).
+  bool onboardingDone = false;
+
+  /// Série douce (§4.4) : segment, grâces, meilleure série.
+  StreakState streak = const StreakState();
+
+  /// Pause du jour tirée, identique toute la journée.
+  DailyPausePick? dailyPick;
+
+  /// Remplacements « Autre pause » utilisés le jour du tirage.
+  int replacementsUsed = 0;
+
+  /// Jour civil auquel [replacementsUsed] se rapporte : changer
+  /// d'objectif ne remet pas le quota gratuit à zéro.
+  int replacementsOrdinal = 0;
+
+  /// Ordinal civil du dernier jour « pause faite », si applicable.
+  int? pauseDoneOrdinal;
+
+  /// Pauses des jours précédents (anti-répétition), borné à 30.
+  List<PauseHistoryEntry> pauseHistory = <PauseHistoryEntry>[];
 
   /// Localized strings for the current [language].
   S get strings => S(language);
@@ -100,6 +150,41 @@ class NovaSettings extends ChangeNotifier {
     } catch (_) {
       settings.ambienceVolume = 0.6;
     }
+    settings.goal = _validGoal(_readString(prefs, _kGoal));
+    settings.moment = _validMoment(_readString(prefs, _kMoment));
+    settings.durationMinutes =
+        _validDuration(_readInt(prefs, _kDurationMinutes, 3));
+    settings.onboardingDone = _readBool(prefs, _kOnboardingDone, false);
+    settings.streak = StreakState(
+      segmentDates: _readOrdinals(prefs, _kStreakSegment),
+      graceDates: _readOrdinals(prefs, _kStreakGraces),
+      best: _nonNegative(_readInt(prefs, _kStreakBest, 0)),
+    );
+    final pickOrdinal = _readInt(prefs, _kPickOrdinal, 0);
+    final pickExperience = _readString(prefs, _kPickExperience);
+    final pickAmbience = _readString(prefs, _kPickAmbience);
+    if (pickOrdinal > 0 &&
+        pickExperience != null &&
+        _isExperienceName(pickExperience) &&
+        pickAmbience != null &&
+        pickAmbience.isNotEmpty) {
+      settings.dailyPick = DailyPausePick(
+        ordinal: pickOrdinal,
+        experience:
+            ExperienceId.values.firstWhere((id) => id.name == pickExperience),
+        ambience: pickAmbience,
+      );
+    }
+    settings.replacementsUsed =
+        _nonNegative(_readInt(prefs, _kReplacements, 0));
+    settings.replacementsOrdinal =
+        _nonNegative(_readInt(prefs, _kReplacementsOrdinal, 0));
+    final doneOrdinal = _readInt(prefs, _kPauseDoneOrdinal, 0);
+    settings.pauseDoneOrdinal = doneOrdinal > 0 ? doneOrdinal : null;
+    settings.pauseHistory = _readStringList(prefs, _kPauseHistory)
+        .map(PauseHistoryEntry.decode)
+        .whereType<PauseHistoryEntry>()
+        .toList();
     return settings;
   }
 
@@ -205,7 +290,187 @@ class NovaSettings extends ChangeNotifier {
     await _writeString(_kLastExperience, id.name);
   }
 
-  /// Removes every persisted `nova3.` value and resets all in-memory
+  // --- Rituel quotidien : préférences, pause du jour, série ---
+
+  Future<void> setGoal(RitualGoal v) async {
+    goal = v;
+    // Un nouvel objectif retire la pause du jour : elle est retirée
+    // avec le nouveau filtre, sans consommer de remplacement.
+    dailyPick = null;
+    notifyListeners();
+    await _writeString(_kGoal, v.name);
+    await _persistPick();
+  }
+
+  Future<void> setMoment(RitualMoment v) async {
+    moment = v;
+    dailyPick = null;
+    notifyListeners();
+    await _writeString(_kMoment, v.name);
+    await _persistPick();
+  }
+
+  Future<void> setDurationMinutes(int v) async {
+    durationMinutes = _validDuration(v);
+    notifyListeners();
+    await _writeInt(_kDurationMinutes, durationMinutes);
+  }
+
+  /// Termine l'onboarding (choix faits ou passé) : affiché une seule
+  /// fois. Les préférences restent modifiables dans les réglages.
+  Future<void> completeOnboarding({
+    RitualGoal? goal,
+    RitualMoment? moment,
+    int? durationMinutes,
+  }) async {
+    if (goal != null) this.goal = goal;
+    if (moment != null) this.moment = moment;
+    if (durationMinutes != null) {
+      this.durationMinutes = _validDuration(durationMinutes);
+    }
+    onboardingDone = true;
+    dailyPick = null;
+    notifyListeners();
+    await _writeString(_kGoal, this.goal.name);
+    await _writeString(_kMoment, this.moment.name);
+    await _writeInt(_kDurationMinutes, this.durationMinutes);
+    await _writeBool(_kOnboardingDone, true);
+    await _persistPick();
+  }
+
+  /// La pause du jour civil [ordinal] : tirée une fois, identique
+  /// toute la journée, persistée. Appelable pendant un build : la
+  /// persistance part en arrière-plan, sans notification (la valeur
+  /// retournée est déjà la bonne).
+  DailyPausePick dailyPickFor(int ordinal) {
+    final current = dailyPick;
+    if (current != null && current.ordinal == ordinal) return current;
+    final pick = chooseDailyPause(
+      ordinal: ordinal,
+      goal: goal,
+      moment: moment,
+      history: pauseHistory,
+    );
+    dailyPick = pick;
+    if (replacementsOrdinal != ordinal) {
+      replacementsOrdinal = ordinal;
+      replacementsUsed = 0;
+    }
+    _recordHistory(pick);
+    _persistPickSoon();
+    return pick;
+  }
+
+  /// « Autre pause » : 1 remplacement gratuit par jour en Free (et
+  /// Déblocage, bloc 5 à venir), illimité en Premium via
+  /// l'entitlement existant. Renvoie faux si le quota gratuit est
+  /// épuisé ; aucun paywall n'est forcé ici.
+  Future<bool> replaceDailyPause(
+    int ordinal, {
+    required bool isPremiumEntitled,
+  }) async {
+    final current = dailyPickFor(ordinal);
+    if (!isPremiumEntitled && replacementsUsed >= 1) return false;
+    replacementsUsed += 1;
+    final pick = chooseDailyPause(
+      ordinal: ordinal,
+      goal: goal,
+      moment: moment,
+      history: pauseHistory,
+      replacementIndex: replacementsUsed,
+      exclude: current.experience,
+    );
+    // L'ambiance choisie/suggérée du jour est conservée : seul le
+    // contenu de la pause change.
+    dailyPick = DailyPausePick(
+      ordinal: ordinal,
+      experience: pick.experience,
+      ambience: current.ambience,
+    );
+    _recordHistory(dailyPick!);
+    notifyListeners();
+    await _persistPick();
+    return true;
+  }
+
+  /// Ambiance modifiable avant de commencer (§4.2).
+  Future<void> setDailyAmbience(int ordinal, String ambienceName) async {
+    final current = dailyPickFor(ordinal);
+    dailyPick = DailyPausePick(
+      ordinal: ordinal,
+      experience: current.experience,
+      ambience: ambienceName,
+    );
+    _recordHistory(dailyPick!);
+    notifyListeners();
+    await _persistPick();
+  }
+
+  /// Vrai si la pause du jour civil [ordinal] est déjà faite.
+  bool isPauseDone(int ordinal) => pauseDoneOrdinal == ordinal;
+
+  /// Marque la pause du jour civil [ordinal] comme faite et applique
+  /// la règle unique de série (§4.4). Refaire une pause déjà faite
+  /// est libre et ne compte pas double : la règle elle-même ignore
+  /// une complétion déjà enregistrée.
+  Future<void> completeDailyPause(int ordinal) async {
+    pauseDoneOrdinal = ordinal;
+    streak = streak.applyCompletion(ordinal);
+    notifyListeners();
+    await _writeInt(_kPauseDoneOrdinal, ordinal);
+    await _writeStringList(
+      _kStreakSegment,
+      streak.segmentDates.map((o) => '$o').toList(),
+    );
+    await _writeStringList(
+      _kStreakGraces,
+      streak.graceDates.map((o) => '$o').toList(),
+    );
+    await _writeInt(_kStreakBest, streak.best);
+  }
+
+  void _recordHistory(DailyPausePick pick) {
+    pauseHistory = <PauseHistoryEntry>[
+      for (final entry in pauseHistory)
+        if (entry.ordinal != pick.ordinal) entry,
+      PauseHistoryEntry(
+        ordinal: pick.ordinal,
+        experience: pick.experience,
+        ambience: pick.ambience,
+      ),
+    ]..sort((a, b) => a.ordinal.compareTo(b.ordinal));
+    if (pauseHistory.length > 30) {
+      pauseHistory = pauseHistory.sublist(pauseHistory.length - 30);
+    }
+  }
+
+  void _persistPickSoon() {
+    // Arrière-plan, jamais bloquant, jamais d'exception propagée.
+    _persistPick().catchError((Object _) {});
+  }
+
+  Future<void> _persistPick() async {
+    final pick = dailyPick;
+    if (pick == null) {
+      try {
+        await _prefs?.remove(_kPickOrdinal);
+        await _prefs?.remove(_kPickExperience);
+        await _prefs?.remove(_kPickAmbience);
+      } catch (_) {}
+    } else {
+      await _writeInt(_kPickOrdinal, pick.ordinal);
+      await _writeString(_kPickExperience, pick.experience.name);
+      await _writeString(_kPickAmbience, pick.ambience);
+    }
+    await _writeInt(_kReplacements, replacementsUsed);
+    await _writeInt(_kReplacementsOrdinal, replacementsOrdinal);
+    await _writeStringList(
+      _kPauseHistory,
+      pauseHistory.map((entry) => entry.encode()).toList(),
+    );
+  }
+
+  /// Removes every persisted `nova3.`/`nova4.`/`nova5.` value and resets all in-memory
   /// fields to their defaults.
   Future<void> clearAll() async {
     dark = true;
@@ -222,6 +487,16 @@ class NovaSettings extends ChangeNotifier {
     premiumUnlockExpiryMs = null;
     ambience = null;
     ambienceVolume = 0.6;
+    goal = RitualGoal.pause;
+    moment = RitualMoment.daytime;
+    durationMinutes = 3;
+    onboardingDone = false;
+    streak = const StreakState();
+    dailyPick = null;
+    replacementsUsed = 0;
+    replacementsOrdinal = 0;
+    pauseDoneOrdinal = null;
+    pauseHistory = <PauseHistoryEntry>[];
     notifyListeners();
 
     final prefs = _prefs;
@@ -241,6 +516,20 @@ class NovaSettings extends ChangeNotifier {
       _kPremiumUnlockExpiryMs,
       _kAmbience,
       _kAmbienceVolume,
+      _kGoal,
+      _kMoment,
+      _kDurationMinutes,
+      _kOnboardingDone,
+      _kStreakSegment,
+      _kStreakGraces,
+      _kStreakBest,
+      _kPickOrdinal,
+      _kPickExperience,
+      _kPickAmbience,
+      _kReplacements,
+      _kReplacementsOrdinal,
+      _kPauseDoneOrdinal,
+      _kPauseHistory,
     ]) {
       try {
         await prefs.remove(key);
@@ -259,6 +548,22 @@ class NovaSettings extends ChangeNotifier {
       ExperienceId.values.any((id) => id.name == value);
 
   static int _nonNegative(int value) => value < 0 ? 0 : value;
+
+  static RitualGoal _validGoal(String? value) => RitualGoal.values
+      .firstWhere((g) => g.name == value, orElse: () => RitualGoal.pause);
+
+  static RitualMoment _validMoment(String? value) => RitualMoment.values
+      .firstWhere((m) => m.name == value, orElse: () => RitualMoment.daytime);
+
+  static int _validDuration(int value) =>
+      const <int>{1, 3, 5}.contains(value) ? value : 3;
+
+  static Set<int> _readOrdinals(SharedPreferences prefs, String key) =>
+      _readStringList(prefs, key)
+          .map(int.tryParse)
+          .whereType<int>()
+          .where((ordinal) => ordinal > 0)
+          .toSet();
 
   // --- Safe reads (corrupt types fall back instead of throwing) -----------
 

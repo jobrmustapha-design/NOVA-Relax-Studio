@@ -13,6 +13,7 @@ import 'core/experience.dart';
 import 'core/motion.dart';
 import 'core/nova_theme.dart';
 import 'core/premium_themes.dart';
+import 'core/ritual.dart';
 import 'core/settings.dart';
 import 'core/sound.dart';
 import 'experiences/exp_breathing_glow.dart';
@@ -27,7 +28,9 @@ import 'experiences/exp_slow_spin.dart';
 import 'experiences/exp_soft_bubbles.dart';
 import 'experiences/exp_star_drift.dart';
 import 'experiences/exp_zen_garden.dart';
+import 'features/daily_pause.dart';
 import 'features/home_page.dart';
+import 'features/onboarding_page.dart';
 import 'features/programs_page.dart';
 
 Future<void> main() async {
@@ -199,17 +202,49 @@ class _NovaAppState extends State<NovaApp> {
               child: child ?? const SizedBox.shrink(),
             );
           },
-          home: HomePage(
-            settings: settings,
-            sound: sound,
-            onOpen: _open,
-            isPremium: hasAccess,
-            onOpenPremium: _openPaywall,
-            onOpenPrograms: _openPrograms,
-            onPrivacyOptions: _openPrivacyOptions,
-            bottomBanner:
-                hasAccess ? null : const HomeAdBanner(isPremium: false),
-          ),
+          // Onboarding 90 s une seule fois (bloc 3), sans paywall ni
+          // consentement anticipé ; la séquence UMP existante, lancée
+          // après le premier frame, est inchangée.
+          home: settings.onboardingDone
+              ? HomePage(
+                  settings: settings,
+                  sound: sound,
+                  onOpen: _open,
+                  isPremium: hasAccess,
+                  isPremiumEntitled: billing.entitlement.isPremium,
+                  onStartDailyPause: (pick) => _startDailyPause(pick),
+                  onOpenPremium: _openPaywall,
+                  onOpenPrograms: _openPrograms,
+                  onPrivacyOptions: _openPrivacyOptions,
+                  bottomBanner:
+                      hasAccess ? null : const HomeAdBanner(isPremium: false),
+                )
+              : OnboardingPage(
+                  settings: settings,
+                  onDone: ({
+                    required goal,
+                    required moment,
+                    required durationMinutes,
+                    required startNow,
+                  }) {
+                    unawaited(
+                      settings
+                          .completeOnboarding(
+                        goal: goal,
+                        moment: moment,
+                        durationMinutes: durationMinutes,
+                      )
+                          .then((_) {
+                        if (startNow) {
+                          _startDailyPause(
+                            settings.dailyPickFor(todayOrdinal()),
+                            guided: true,
+                          );
+                        }
+                      }),
+                    );
+                  },
+                ),
         );
       },
     );
@@ -344,6 +379,29 @@ class _NovaAppState extends State<NovaApp> {
 
   void _openPrivacyOptions() {
     unawaited(AdsService.instance.showPrivacyOptionsForm());
+  }
+
+  /// Session de pause du jour : minuteur doux, complétion et série
+  /// gérés par la page elle-même (bloc 1-2). Aucune publicité
+  /// interstitielle, jamais.
+  void _startDailyPause(DailyPausePick pick, {bool guided = false}) {
+    unawaited(
+      _navigatorKey.currentState?.push(
+            novaRoute<void>(
+              PauseSessionPage(
+                settings: settings,
+                sound: sound,
+                pick: pick,
+                sessionDuration: Duration(minutes: settings.durationMinutes),
+                experiencePage: _pageFor(experienceById(pick.experience)),
+                hasPremiumAccess: _hasPremiumAccess,
+                guided: guided,
+              ),
+              reducedMotion: settings.reducedMotion,
+            ),
+          ) ??
+          Future<void>.value(),
+    );
   }
 
   Future<void> _open(ExperienceInfo info) async {

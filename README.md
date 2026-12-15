@@ -5,7 +5,7 @@ No scores to beat, no timers pressuring you, no failure states — just touch,
 breathe, create and unwind. Free with respectful ads, or **NOVA Premium**
 (subscription or lifetime) for the full, ad-free studio.
 
-- **Version:** 4.0.2+6 (15 December 2026) — launch crash fixed (R8/WorkManager), release APK launch proven on emulator in CI; awaiting validation on the owner's Redmi
+- **Version:** 4.1.0+7 (15 December 2026) — Phase 0 blocs 1-3: daily pause ritual, gentle streak, 90 s onboarding (all local/offline); awaiting owner review + Redmi test, not published
 - **Android applicationId:** `com.elaprint.novarelax` (unchanged since V3)
 - **Built with:** Flutter (stable in CI) / Dart — Material 3, deep-navy /
   cyan / gold identity, dark & light themes

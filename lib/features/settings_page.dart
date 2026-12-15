@@ -7,6 +7,7 @@ import '../core/nova_theme.dart';
 import '../core/settings.dart';
 import '../core/sound.dart';
 import '../core/premium_themes.dart';
+import '../core/ritual.dart';
 import '../core/widgets.dart';
 
 /// Settings for NOVA Relax Studio.
@@ -68,6 +69,12 @@ class SettingsPage extends StatelessWidget {
                       delay: const Duration(milliseconds: 120),
                       reducedMotion: reduced,
                       child: _buildPreferences(context),
+                    ),
+                    const SizedBox(height: 24),
+                    FadeSlideIn(
+                      delay: const Duration(milliseconds: 135),
+                      reducedMotion: reduced,
+                      child: _buildRitual(context),
                     ),
                     const SizedBox(height: 24),
                     FadeSlideIn(
@@ -232,6 +239,121 @@ class SettingsPage extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+
+  /// Préférences du rituel (blocs 1-3) : objectif, moment, durée,
+  /// stockés localement, jamais transmis (§6.3). La perte de la
+  /// série en cas de réinstallation est annoncée ici (§4.4).
+  Widget _buildRitual(BuildContext context) {
+    final theme = Theme.of(context);
+    final s = settings.strings;
+    Widget label(String text) => Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(20, 14, 20, 6),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              text,
+              style: theme.textTheme.titleSmall
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+          ),
+        );
+    Widget chips<T>({
+      required List<(T, String)> options,
+      required T selected,
+      required void Function(T) onSelected,
+    }) =>
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(20, 4, 20, 14),
+          child: Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: <Widget>[
+              for (final (value, text) in options)
+                ChoiceChip(
+                  label: Text(text),
+                  selected: selected == value,
+                  onSelected: (_) {
+                    novaHaptic(settings);
+                    onSelected(value);
+                  },
+                ),
+            ],
+          ),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        SectionHeader(
+          title: s.t('settings.ritualTitle'),
+          subtitle: s.t('settings.ritualBody'),
+        ),
+        const SizedBox(height: 12),
+        GlassCard(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              label(s.t('onboarding.goalTitle')),
+              chips<RitualGoal>(
+                options: <(RitualGoal, String)>[
+                  for (final goal in RitualGoal.values)
+                    (goal, s.t('goal.${goal.name}')),
+                ],
+                selected: settings.goal,
+                onSelected: (goal) => unawaited(settings.setGoal(goal)),
+              ),
+              const Divider(height: 1, indent: 20, endIndent: 20),
+              label(s.t('onboarding.momentTitle')),
+              chips<RitualMoment>(
+                options: <(RitualMoment, String)>[
+                  for (final moment in RitualMoment.values)
+                    (moment, s.t('moment.${moment.name}')),
+                ],
+                selected: settings.moment,
+                onSelected: (moment) => unawaited(settings.setMoment(moment)),
+              ),
+              const Divider(height: 1, indent: 20, endIndent: 20),
+              label(s.t('onboarding.durationTitle')),
+              chips<int>(
+                options: <(int, String)>[
+                  (1, s.t('oneMinute')),
+                  (3, s.t('threeMinutes')),
+                  (5, s.t('fiveMinutes')),
+                ],
+                selected: settings.durationMinutes,
+                onSelected: (minutes) =>
+                    unawaited(settings.setDurationMinutes(minutes)),
+              ),
+              const Divider(height: 1, indent: 20, endIndent: 20),
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(20, 14, 20, 16),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    const Icon(
+                      Icons.lock_outline_rounded,
+                      size: 18,
+                      color: NovaColors.gold,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        s.t('settings.ritualLocalNote'),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -422,7 +544,7 @@ class SettingsPage extends StatelessWidget {
                 title: const Text('NOVA'),
                 subtitle: Text(s.t('appTagline')),
                 trailing: Text(
-                  '${s.t('version')} 4.0.0',
+                  '${s.t('version')} 4.1.0',
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                     fontWeight: FontWeight.w600,
