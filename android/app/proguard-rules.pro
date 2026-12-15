@@ -13,44 +13,41 @@
 # InitializationProvider.onCreate, before any Dart code ran. No
 # proguardFiles were wired in build.gradle.kts.
 #
-# Fix: explicit keeps below + proguardFiles wired in the release buildType.
-# Removing WorkManagerInitializer from the manifest was considered and
-# rejected: the Google Mobile Ads SDK may call WorkManager.getInstance()
-# internally, which would then throw IllegalStateException. Keeping the
-# classes is the supported fix; the CI emulator smoke test now installs
-# and launches the minified release APK to prove it.
+# Fix: targeted keeps below + proguardFiles wired in the release buildType.
+# Deliberately NOT blanket-keeping io.flutter.** / com.google.android.gms.**
+# (first 4.0.2 attempt): that made R8 explode in CI time. Those SDKs ship
+# their own consumer rules. Removing WorkManagerInitializer from the
+# manifest was also rejected: the Ads SDK may call
+# WorkManager.getInstance() internally and would then throw. The CI
+# emulator smoke test installs and launches the minified release APK.
 
 # --- WorkManager + Room (the crash) ---
--keep class androidx.work.** { *; }
--keep interface androidx.work.** { *; }
--keep class androidx.room.** { *; }
--keep interface androidx.room.** { *; }
+-keep class androidx.work.impl.WorkDatabase { *; }
+-keep class androidx.work.impl.WorkDatabase_Impl { *; }
+-keep class androidx.work.WorkManagerInitializer { *; }
 -keep class * extends androidx.room.RoomDatabase { *; }
+-keep class androidx.room.RoomDatabase { *; }
 -keep class **_Impl { *; }
--keep class androidx.sqlite.** { *; }
--keep class androidx.startup.** { *; }
--keep class com.google.common.util.concurrent.ListenableFuture { *; }
+-keep class androidx.startup.InitializationProvider { *; }
+-keep class * extends androidx.work.ListenableWorker { *; }
+-keep class androidx.work.impl.WorkManagerImpl { *; }
+-keep class androidx.work.Configuration { *; }
+-keep class androidx.sqlite.db.framework.FrameworkSQLiteOpenHelper { *; }
 -dontwarn androidx.work.**
 -dontwarn androidx.room.**
+-dontwarn androidx.sqlite.**
 
-# --- Google Mobile Ads + UMP consent ---
--keep class com.google.android.gms.ads.** { *; }
--keep interface com.google.android.gms.ads.** { *; }
--keep class com.google.android.ump.** { *; }
--keep interface com.google.android.ump.** { *; }
+# --- Ads / UMP / Billing: consumer rules cover the SDKs; silence warnings ---
 -dontwarn com.google.android.gms.ads.**
-
-# --- Google Play Billing (in_app_purchase) ---
--keep class com.android.billingclient.** { *; }
--keep interface com.android.billingclient.** { *; }
+-dontwarn com.google.android.ump.**
 -dontwarn com.android.billingclient.**
+-keep class com.google.android.gms.ads.MobileAds { *; }
+-keep class com.android.billingclient.api.BillingClient { *; }
 
-# --- Flutter embedding / plugins ---
--keep class io.flutter.** { *; }
--keep class io.flutter.plugins.** { *; }
+# --- Flutter embedding entry points ---
+-keep class io.flutter.embedding.android.FlutterActivity { *; }
+-keep class io.flutter.app.FlutterApplication { *; }
 -dontwarn io.flutter.**
 
-# --- Kotlin / coroutines metadata used reflectively by AndroidX ---
 -keepattributes Signature, InnerClasses, EnclosingMethod, *Annotation*
--keep class kotlin.Metadata { *; }
 -dontwarn kotlin.**
