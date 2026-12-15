@@ -2,7 +2,7 @@ name: Build NOVA Relax Studio
 
 # CI for NOVA Relax Studio V4 (business: NOVA Premium + AdMob, test IDs).
 # Runs analysis + tests and builds a debug APK, a release APK and a
-# release AAB, then publishes them to the v4.0.2-test GitHub Release (update tag_name on each delivered version).
+# release AAB, then publishes them to the v4.1.0-test GitHub Release (update tag_name on each delivered version).
 #
 # Signing note: this repo contains no keystore and no key.properties
 # (git-ignored secrets). The standard Flutter template therefore signs the
@@ -80,8 +80,8 @@ jobs:
         if: failure() && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v4.0.2-test
-          name: NOVA Relax Studio V4 — test builds
+          tag_name: v4.1.0-test
+          name: NOVA Relax Studio 4.1.0 blocs 1-3 — test builds
           files: |
             build-debug.log
             build-release.log
@@ -102,8 +102,8 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v4.0.2-test
-          name: NOVA Relax Studio V4 — test builds
+          tag_name: v4.1.0-test
+          name: NOVA Relax Studio 4.1.0 blocs 1-3 — test builds
           body: |
             Test builds built by GitHub Actions from main (version 4.0.2+6).
             app-release.apk and app-release.aab are signed with the debug key
@@ -174,8 +174,8 @@ jobs:
         if: always() && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v4.0.2-test
-          name: NOVA Relax Studio V4.0.2 — test builds
+          tag_name: v4.1.0-test
+          name: NOVA Relax Studio 4.1.0 blocs 1-3 — test builds
           fail_on_unmatched_files: false
           files: |
             smoke.png
